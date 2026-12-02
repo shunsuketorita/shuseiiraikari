@@ -42,23 +42,32 @@
   #readout { display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: baseline; background: #fff; border: 1px solid #dde1e6; border-radius: 10px; padding: 6px 12px; margin-top: 4px; max-width: calc((100vh - 300px) * 16 / 11); min-width: 320px; }
   #readout .ro { display: flex; gap: 8px; align-items: baseline; }
   #readout .lab { font-size: 12px; color: #666; }
-  #oncourt { flex: 1 1 360px; font-size: 12px; line-height: 1.55; align-self: center; }
+  /* the lineup: one row per team, one box per player, and boxes of a fixed height, so a substitution never moves anything */
+  #oncourt { flex: 1 1 100%; min-width: 0; }
   .main { position: relative; }
-  #ocSide { display: none; position: absolute; top: 0; box-sizing: border-box; padding: 8px 10px; background: #fff; border: 1px solid #dde1e6; border-radius: 10px; font-size: 14px; }
-  .oc-team { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; }
-  .oc-name { font-weight: 700; color: #3b5bdb; min-width: 3em; }
-  .oc-p { white-space: nowrap; border-radius: 6px; padding: 0 4px; }
-  .oc-p b { font-family: ui-monospace, Menlo, monospace; }
-  #ocSide .oc-team { display: block; margin-bottom: 8px; }
-  #ocSide .oc-name { display: block; font-size: 12px; border-bottom: 1px solid #dde1e6; margin-bottom: 3px; padding-bottom: 2px; }
-  #ocSide .oc-p { display: block; font-size: 16px; line-height: 1.7; }
-  /* substitution effects: the player coming in flashes green with an IN tag; the one going out stays struck through in red, then fades */
+  #ocSide { display: none; position: absolute; top: 0; box-sizing: border-box; padding: 8px 10px; background: #fff; border: 1px solid #dde1e6; border-radius: 10px; }
+  .oc-team { display: flex; gap: 5px; align-items: stretch; }
+  .oc-team + .oc-team { margin-top: 5px; }
+  .oc-name { flex: 0 0 2.9em; align-self: center; overflow: hidden; white-space: nowrap; font-size: 15px; font-weight: 700; color: #3b5bdb; }
+  .oc-p { flex: 1 1 0; min-width: 0; box-sizing: border-box; height: 48px; display: flex; flex-direction: column; justify-content: center; padding: 0 8px; border: 1px solid #dde1e6; border-radius: 8px; overflow: hidden; white-space: nowrap; line-height: 1.25; }
+  .oc-top { display: flex; gap: 7px; align-items: baseline; min-width: 0; }
+  .oc-p b { font-family: ui-monospace, Menlo, monospace; font-size: 18px; }
+  .oc-pn { display: flex; gap: 5px; align-items: center; min-width: 0; font-size: 15px; }
+  .oc-pn > i { font-style: normal; overflow: hidden; text-overflow: ellipsis; }
+  .oc-was { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 11px; font-weight: 700; color: #c92a2a; }
+  #ocSide .oc-team { display: block; }
+  #ocSide .oc-team + .oc-team { margin-top: 10px; }
+  #ocSide .oc-name { display: block; font-size: 13px; border-bottom: 1px solid #dde1e6; margin-bottom: 4px; padding-bottom: 2px; }
+  #ocSide .oc-p { height: 34px; flex-direction: row; justify-content: flex-start; align-items: center; gap: 8px; margin-bottom: 3px; }
+  #ocSide .oc-top { display: contents; }
+  #ocSide .oc-pn { flex: 0 1 auto; font-size: 16px; }
+  #ocSide .oc-was { order: 1; text-align: right; }
+  /* substitution effects: the box of the player coming in flashes green with an IN tag and names whom they replaced */
   .oc-p.oc-in { animation: ocIn 7s ease-out both; }
-  .oc-badge { display: inline-block; overflow: hidden; vertical-align: baseline; font-size: 10px; font-weight: 800; color: #fff; background: #2f9e44; border-radius: 4px; padding: 0 4px; margin-right: 4px; animation: ocBadge 7s linear both; }
-  .oc-p.oc-out { color: #c92a2a; text-decoration: line-through; animation: ocOut 7s ease-in both; overflow: hidden; }
-  @keyframes ocIn { 0% { background: #2f9e44; color: #fff; transform: scale(1.12); } 12% { transform: scale(1); } 55% { background: #d3f9d8; color: inherit; } 100% { background: transparent; color: inherit; } }
-  @keyframes ocBadge { 0%, 85% { opacity: 1; max-width: 3em; padding: 0 4px; margin-right: 4px; } 100% { opacity: 0; max-width: 0; padding: 0; margin-right: 0; } }
-  @keyframes ocOut { 0% { background: #ffe3e3; opacity: 1; max-height: 2.4em; } 70% { opacity: 1; max-height: 2.4em; } 100% { opacity: 0; max-height: 0; } }
+  .oc-badge { flex: 0 0 auto; font-size: 10px; font-weight: 800; color: #fff; background: #2f9e44; border-radius: 4px; padding: 0 4px; animation: ocFade 7s linear both; }
+  .oc-was { animation: ocFade 7s linear both; }
+  @keyframes ocIn { 0% { background: #8ce99a; box-shadow: inset 0 0 0 2px #2f9e44; } 55% { background: #d3f9d8; box-shadow: inset 0 0 0 2px #2f9e44; } 100% { background: transparent; box-shadow: inset 0 0 0 0 transparent; } }
+  @keyframes ocFade { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
   #ocSide.oc-flash, #readout.oc-flash { animation: ocFlash 1.4s ease-out; }
   @keyframes ocFlash { 0% { box-shadow: 0 0 0 3px #2f9e44; } 100% { box-shadow: 0 0 0 0 transparent; } }
   #readout .val { font-size: 22px; font-weight: 700; font-family: ui-monospace, Menlo, monospace; }
@@ -66,7 +75,7 @@
 </style>
 </head>
 <body>
-<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-03(映像移動の予測)</span></h1>
+<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-03(選手欄)</span></h1>
 
 <div class="folds">
 <details class="fold">
@@ -889,25 +898,28 @@
   // marked for a few seconds: the player in flashes green with IN, the player out stays struck through in red.
   var OC_FX_MS = 7000, ocTeams = [], ocMarks = {}, ocSide = false;
   function ocKey(t, p) { return t.name + '|' + p.n; }
+  function ocEl(tag, cls, text) { var el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; }
   function ocBuild(box) {
     while (box.firstChild) box.removeChild(box.firstChild);
     var now = Date.now();
     ocTeams.forEach(function (t) {
-      var line = document.createElement('div'); line.className = 'oc-team';
-      var nm = document.createElement('span'); nm.className = 'oc-name'; nm.textContent = String(t.name || ''); line.appendChild(nm);
-      var add = function (p, kind) {
-        var m = ocMarks[ocKey(t, p) + '|' + kind], sp = document.createElement('span'); sp.className = 'oc-p';
-        var live = m && now - m < OC_FX_MS;
-        if (live) { sp.className += ' oc-' + kind; sp.style.animationDelay = '-' + ((now - m) / 1000).toFixed(2) + 's'; }
-        if (live && kind === 'in') {
-          var bd = document.createElement('span'); bd.className = 'oc-badge'; bd.textContent = 'IN'; bd.style.animationDelay = sp.style.animationDelay; sp.appendChild(bd);
+      var line = ocEl('div', 'oc-team');
+      line.appendChild(ocEl('span', 'oc-name', String(t.name || '')));
+      (Array.isArray(t.players) ? t.players : []).forEach(function (p) {
+        var m = ocMarks[ocKey(t, p)], live = m && now - m.at < OC_FX_MS;
+        var card = ocEl('span', 'oc-p' + (live ? ' oc-in' : '')), top = ocEl('span', 'oc-top'), name = ocEl('span', 'oc-pn');
+        top.appendChild(ocEl('b', '', String(p.n || '')));
+        name.appendChild(ocEl('i', '', String(p.name || '')));
+        card.title = String(p.n || '') + ' ' + String(p.name || '');
+        if (live) {
+          if (m.was) top.appendChild(ocEl('span', 'oc-was', 'OUT ' + String(m.was.n || '') + ' ' + String(m.was.name || '')));
+          name.appendChild(ocEl('span', 'oc-badge', 'IN'));
+          var late = '-' + ((now - m.at) / 1000).toFixed(2) + 's'; // a rebuilt box carries on where the effect was
+          [card, top.lastChild, name.lastChild].forEach(function (el) { el.style.animationDelay = late; });
         }
-        var b = document.createElement('b'); b.textContent = String(p.n || ''); sp.appendChild(b);
-        sp.appendChild(document.createTextNode(' ' + String(p.name || '') + (live && kind === 'out' ? '  OUT' : '')));
-        line.appendChild(sp);
-      };
-      (Array.isArray(t.players) ? t.players : []).forEach(function (p) { add(p, 'in'); });
-      (t.outs || []).forEach(function (p) { if (ocMarks[ocKey(t, p) + '|out'] && now - ocMarks[ocKey(t, p) + '|out'] < OC_FX_MS) add(p, 'out'); });
+        card.appendChild(top); card.appendChild(name);
+        line.appendChild(card);
+      });
       box.appendChild(line);
     });
   }
@@ -920,7 +932,7 @@
     if (!ocTeams.length) { side.style.display = 'none'; inl.style.display = 'none'; return; }
     var room = main.clientWidth - wrap.offsetWidth;
     // wide gap between on/off so the video resizing itself (the inline lines are taller than the column) cannot make it flip back and forth
-    ocSide = wrap.style.display === 'block' && (ocSide ? room >= 120 : room >= 200);
+    ocSide = wrap.style.display === 'block' && (ocSide ? room >= 165 : room >= 300);
     inl.style.display = ocSide ? 'none' : '';
     side.style.display = ocSide ? 'block' : 'none';
     if (ocSide) { side.style.left = (wrap.offsetWidth + 12) + 'px'; side.style.width = Math.min(270, room - 16) + 'px'; }
@@ -931,25 +943,27 @@
     var d = e.data;
     if (!d || d.type !== 'fls-oncourt' || e.source !== window.opener || !Array.isArray(d.teams)) return;
     var now = Date.now(), old = ocTeams, next = d.teams.slice(0, 2);
-    next.forEach(function (t) { t.outs = []; });
     var changed = false;
-    if (d.fx && old.length) {
-      next.forEach(function (t) {
-        var prev = old.filter(function (o) { return o.name === t.name; })[0];
-        if (!prev) return;
-        var had = {}, has = {};
-        prev.players.forEach(function (p) { had[p.n] = p; });
-        t.players.forEach(function (p) { has[p.n] = p; });
-        t.players.forEach(function (p) { if (!had[p.n]) { ocMarks[ocKey(t, p) + '|in'] = now; changed = true; } });
-        prev.players.forEach(function (p) { if (!has[p.n]) { ocMarks[ocKey(t, p) + '|out'] = now; changed = true; } });
-        // keep recent outs on screen (also across a following change)
-        var outs = (prev.outs || []).filter(function (p) { return !has[p.n] && ocMarks[ocKey(t, p) + '|out'] && now - ocMarks[ocKey(t, p) + '|out'] < OC_FX_MS; });
-        prev.players.forEach(function (p) { if (!has[p.n]) outs.push(p); });
-        t.outs = outs;
+    next.forEach(function (t) {
+      var prev = old.filter(function (o) { return o.name === t.name; })[0];
+      if (!prev || !Array.isArray(t.players)) return;
+      var had = {}, has = {};
+      prev.players.forEach(function (p) { had[p.n] = true; });
+      t.players.forEach(function (p) { has[p.n] = p; });
+      var coming = t.players.filter(function (p) { return !had[p.n]; }), players = [];
+      // everyone who stays keeps their box; a newcomer takes the box of a player who left
+      prev.players.forEach(function (p) {
+        if (has[p.n]) { players.push(has[p.n]); return; }
+        var n = coming.shift();
+        if (!n) return;
+        players.push(n);
+        if (d.fx) { ocMarks[ocKey(t, n)] = { at: now, was: p }; changed = true; }
       });
-      if (changed) {
-        [$('ocSide'), $('readout')].forEach(function (el) { el.classList.remove('oc-flash'); void el.offsetWidth; el.classList.add('oc-flash'); });
-      }
+      coming.forEach(function (n) { players.push(n); if (d.fx) { ocMarks[ocKey(t, n)] = { at: now, was: null }; changed = true; } });
+      t.players = players;
+    });
+    if (changed) {
+      [$('ocSide'), $('readout')].forEach(function (el) { el.classList.remove('oc-flash'); void el.offsetWidth; el.classList.add('oc-flash'); });
     }
     ocTeams = next;
     ocRender();

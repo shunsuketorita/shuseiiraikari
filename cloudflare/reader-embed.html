@@ -42,10 +42,18 @@
     :root.cf-team-away:not([data-theme="dark"]) .oc-team:nth-child(2) .oc-name { color: var(--team-away-l); }
   }
   #ocSide .oc-name { border-bottom-color: var(--border); }
+  .oc-p { background: var(--panel-2); border-color: var(--border); }
+  .oc-p b { font-family: var(--mono); }
+  .oc-was { color: var(--danger); }
   .oc-badge { background: var(--success); }
-  .oc-p.oc-out { color: var(--danger); }
-  @keyframes ocIn { 0% { background: var(--success); color: #fff; transform: scale(1.12); } 12% { transform: scale(1); } 55% { background: color-mix(in srgb, var(--success) 28%, transparent); color: var(--text); } 100% { background: transparent; color: var(--text); } }
-  @keyframes ocOut { 0% { background: color-mix(in srgb, var(--danger) 28%, transparent); opacity: 1; max-height: 2.4em; } 70% { opacity: 1; max-height: 2.4em; } 100% { opacity: 0; max-height: 0; } }
+  /* with the lineup underneath: period, clock and score stacked on the left, the players take the rest */
+  #readout:has(#oncourt:not([style*="display: none"])) { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: repeat(3, auto); gap: 0 16px; align-content: center; align-items: center; padding: 6px 8px 6px 12px; max-width: none !important; }
+  #readout:has(#oncourt:not([style*="display: none"])) .ro { grid-column: 1; justify-content: space-between; }
+  #readout:has(#oncourt:not([style*="display: none"])) #oncourt { grid-column: 2; grid-row: 1 / span 3; }
+  /* messages go under the box, so that it keeps its height */
+  #status { font-size: 12px; margin-top: 4px; }
+  #status:empty { display: none; }
+  @keyframes ocIn { 0% { background: color-mix(in srgb, var(--success) 70%, var(--panel-2)); box-shadow: inset 0 0 0 2px var(--success); } 55% { background: color-mix(in srgb, var(--success) 26%, var(--panel-2)); box-shadow: inset 0 0 0 2px var(--success); } 100% { background: var(--panel-2); box-shadow: inset 0 0 0 0 transparent; } }
   @keyframes ocFlash { 0% { box-shadow: 0 0 0 3px var(--success); } 100% { box-shadow: 0 0 0 0 transparent; } }
 </style>
 <script>
@@ -95,6 +103,7 @@
     main.before(bar, empty);
     syncClose();
     if (videoOpen()) showBar(false); // the address from last time was opened by itself
+    $('readout').after($('status'));
     // after dragging the position bar the keys must go to the video again, not to the bar
     $('ytSeek').addEventListener('change', function () { this.blur(); });
 
