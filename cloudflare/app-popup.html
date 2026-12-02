@@ -1,0 +1,84 @@
+<!-- added to index.html by build.mjs: in the narrow right column the play list stays put and the correction form pops up over it -->
+<style>
+  #cfPop { display: none; position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.55); padding: 10px 10px 82px; }
+  body.cf-pop-open { overflow: hidden; }
+  body.cf-pop-open #cfPop { display: flex; flex-direction: column; }
+  #cfSheet { flex: 0 1 auto; min-height: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain; background: var(--bg); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4); padding: 0 12px 12px; }
+  #cfHead { position: sticky; top: 0; z-index: 2; display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; margin: 0 -12px 12px; padding: 10px 12px; background: var(--panel); border-bottom: 1px solid var(--border); }
+  #cfTitle { font-size: 13px; font-weight: 700; line-height: 1.5; }
+  #cfX { flex: 0 0 auto; }
+  #cfSheet #resultColumn { margin-top: 18px; }
+  /* the generate button belongs to the pop-up */
+  body:not(.cf-pop-open) #stickyActionBar { display: none; }
+  body:not(.cf-pop-open) { padding-bottom: 24px; }
+  #cfManual { display: block; width: 100%; margin-top: 18px; padding: 10px; }
+
+  /* a loaded game: its address and the explanations are folded away */
+  #cfGame { display: none; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 0; font-size: 13.5px; font-weight: 700; }
+  #gameLoadPanel.cf-loaded #cfGame { display: flex; }
+  #gameLoadPanel.cf-loaded > .section-sub,
+  #gameLoadPanel.cf-loaded > .row:has(> #gameLoadInput),
+  #gameLoadPanel.cf-loaded > .row:has(> #gameLoadBtn),
+  #gameLoadPanel.cf-loaded #followBody > .section-sub:first-child { display: none !important; } /* (the button row sets display inline) */
+</style>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var gamePanel = $('gameLoadPanel'), results = $('gameLoadResults'), result = $('resultColumn');
+  if (!gamePanel || !results || !result) return;
+  function make(tag, id, text) { var el = document.createElement(tag); if (id) el.id = id; if (text) el.textContent = text; if (tag === 'button') { el.type = 'button'; el.className = 'theme-toggle'; } return el; }
+
+  // everything below the game panel in the form column, and the result, moves into the pop-up (the app's own handlers stay on them)
+  var pop = make('div', 'cfPop'), sheet = make('div', 'cfSheet'), head = make('div', 'cfHead'), title = make('span', 'cfTitle'), x = make('button', 'cfX', '× 閉じる');
+  head.append(title, x);
+  sheet.append(head);
+  while (gamePanel.nextElementSibling) sheet.append(gamePanel.nextElementSibling);
+  sheet.append(result);
+  pop.append(sheet);
+  gamePanel.parentNode.closest('.wrap').append(pop);
+
+  function open(text) {
+    title.textContent = text || '修正を作る';
+    if (!document.body.classList.contains('cf-pop-open')) sheet.scrollTop = 0;
+    document.body.classList.add('cf-pop-open');
+  }
+  function close() {
+    if (!document.body.classList.contains('cf-pop-open')) return;
+    document.body.classList.remove('cf-pop-open');
+    if (window.flsFollowResume) window.flsFollowResume(); // done with this play: the list follows the video again
+  }
+  var chosen = '';
+  function describe(row) { return [].map.call(row.children, function (c) { return c.textContent; }).join('  '); }
+  // these run after the app's own click handler has filled the form
+  results.addEventListener('click', function (e) {
+    var row = e.target.closest('.game-play-row');
+    if (!row) return;
+    chosen = describe(row);
+    var justLooking = $('followSeek').checked; // "click a play to move the video": the form opens from its button or a double click
+    if (!justLooking) open(chosen);
+  });
+  results.addEventListener('dblclick', function (e) { var row = e.target.closest('.game-play-row'); if (row) { chosen = describe(row); open(chosen); } });
+  $('followGoto').addEventListener('click', function () { open(chosen); });
+  x.addEventListener('click', close);
+  pop.addEventListener('mousedown', function (e) { if (e.target === pop) close(); });
+  window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !e.isComposing) close(); });
+
+  // show the generated rows as soon as they are made
+  new MutationObserver(function () { if (document.body.classList.contains('cf-pop-open')) sheet.scrollTop = sheet.scrollHeight; }).observe($('outputText'), { childList: true });
+
+  var manual = make('button', 'cfManual', '手入力で修正を作る(挿入・貼り付けなど)');
+  manual.addEventListener('click', function () { chosen = ''; open(''); });
+  gamePanel.before(manual);
+
+  // once a game is loaded only its name stays; the address is entered once per game
+  var line = make('div', 'cfGame'), name = make('span'), again = make('button', 'cfAgain', '別の試合にする');
+  line.append(name, again);
+  gamePanel.querySelector('.section-label').after(line);
+  again.addEventListener('click', function () { gamePanel.classList.remove('cf-loaded'); $('gameLoadInput').select(); });
+  new MutationObserver(function () {
+    var loaded = results.children.length > 0;
+    if (loaded) name.textContent = $('homeName').value + ' vs ' + $('awayName').value;
+    gamePanel.classList.toggle('cf-loaded', loaded);
+  }).observe(results, { childList: true });
+});
+</script>

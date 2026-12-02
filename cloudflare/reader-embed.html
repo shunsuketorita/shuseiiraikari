@@ -14,8 +14,11 @@
   #cfBar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; font-size: 13px; }
   #cfBar #ytUrl { flex: 1 1 220px; min-width: 0; padding: 8px 10px; font-size: 14px; }
   #cfBar button { padding: 8px 14px; font-size: 13px; }
-  #cfBar #captureThisTab:disabled, #cfBar #stopCapture:disabled { display: none; }
-  #cfBar:has(#stopCapture:not(:disabled)) #captureThisTab { display: none; }
+  #captureThisTab:disabled, #stopCapture:disabled { display: none; }
+  body:has(#stopCapture:not(:disabled)) #captureThisTab { display: none; }
+  /* once a video is open the address bar is closed; these controls under the video take its place */
+  #ytCtl #captureThisTab, #ytCtl #stopCapture { margin-right: 6px; }
+  #ytCtl #cfUrlBtn { margin-right: 10px; }
   #cfBar label { display: none; }
   #cfEmpty { aspect-ratio: 16 / 9; max-height: calc(100vh - 220px); width: 100%; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; border: 1px dashed var(--border); border-radius: 12px; background: var(--panel); color: var(--text-dim); font-size: 13.5px; line-height: 1.9; margin-bottom: 8px; }
   body:has(#playerWrap[style*="display: block"]) #cfEmpty { display: none; }
@@ -58,17 +61,38 @@
     $('stopCapture').textContent = '追従を停止';
     $('ytUrl').removeAttribute('style');
     $('ytUrl').placeholder = 'YouTubeのURLを貼り付け';
+    var close = document.createElement('button');
+    close.type = 'button'; close.id = 'cfClose'; close.textContent = '閉じる';
+    var urlBtn = document.createElement('button');
+    urlBtn.type = 'button'; urlBtn.id = 'cfUrlBtn'; urlBtn.textContent = '動画のURL';
     // moving the elements keeps what the reader attached to them
-    bar.append($('ytUrl'), $('ytEmbed'), $('captureThisTab'), $('stopCapture'), $('auto').parentNode);
+    bar.append($('ytUrl'), $('ytEmbed'), close, $('auto').parentNode);
+    $('ytCtl').prepend($('captureThisTab'), $('stopCapture'), urlBtn);
+    function showBar(open) {
+      bar.style.display = open ? '' : 'none';
+      window.dispatchEvent(new Event('resize')); // the video can use the freed height
+    }
+    close.addEventListener('click', function () { showBar(false); });
+    urlBtn.addEventListener('click', function () {
+      var open = bar.style.display === 'none';
+      showBar(open);
+      if (open) $('ytUrl').select();
+    });
+    function videoOpen() { return $('playerWrap').style.display === 'block'; }
+    function syncClose() { close.style.display = videoOpen() ? '' : 'none'; }
     var empty = document.createElement('div');
     empty.id = 'cfEmpty';
     empty.innerHTML = '<div>上の欄にYouTubeのURLを貼って「動画を開く」を押してください。<br>確認が出たら「このタブ」を許可すると、右のプレー一覧が映像に追従します。</div>';
     main.before(bar, empty);
+    syncClose();
+    if (videoOpen()) showBar(false); // the address from last time was opened by itself
 
     // opening a video by hand also starts following: the same click is what lets the browser ask for the tab
     $('ytEmbed').addEventListener('click', function (e) {
       var ok = /(youtu\.be\/|[?&]v=|\/embed\/|\/live\/|\/shorts\/)[A-Za-z0-9_-]{11}/.test($('ytUrl').value);
-      if (e.isTrusted && ok && $('stopCapture').disabled) $('captureThisTab').click();
+      if (!ok) return;
+      syncClose(); showBar(false);
+      if (e.isTrusted && $('stopCapture').disabled) $('captureThisTab').click();
     });
     $('ytUrl').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) $('ytEmbed').click(); });
   });

@@ -1,5 +1,5 @@
 // Builds the Cloudflare version from the same sources as GitHub Pages / Apps Script, so there is no third copy to keep in sync:
-//   ../index.html          -> public/app.html            (the correction form: right column of the page)
+//   ../index.html          -> public/app.html            (the right column: play list, with the correction form as a pop-up)
 //   ../follow-reader.html  -> public/follow-reader.html  (the video and its reading: left column of the page)
 //   shell.html             -> public/index.html          (the one page: shared header, the two columns)
 //   ../apps-script/Code.gs -> src/parsers.generated.js   (the Yahoo page parsers)
@@ -42,6 +42,7 @@ let app = reword(source, [
   ['映像のピリオド・時計・スコアを別ウィンドウで読み取り、その結果に合わせてこの一覧が自動で動きます。映像は外に送信されません。',
     '左の映像のピリオド・時計・スコアに合わせて、この一覧が自動で動きます。映像は外に送信されません。'],
   ['<li>(Apps Script版のみ)「試合を読み込む」', '<li>「試合を読み込む」'],
+  ['クォーターを開いて該当プレーを押すだけで自動入力できます。', 'クォーターを開いて該当プレーを押すと、自動入力された入力欄がポップアップで開きます(×、外側のクリック、Escで閉じます)。試合を読み込まずに作るときは「手入力で修正を作る」を押してください。'],
   [/<li>\(Apps Script版のみ・試験機能\)[^\n]*<\/li>/.exec(source)?.[0] ?? '(follow usage line)',
     '<li>左の欄にYouTubeのURLを貼って「動画を開く」を押し、確認で「このタブ」を許可すると、映像のピリオド・時計・スコアに合わせてプレー一覧が自動で追従します。ページを開き直したときは「追従を開始」を押してください。</li>'],
   [/\(Apps Script版のみ\)「スプレッドシートに書き込む」[^\n<]*/.exec(source)?.[0] ?? '(sheet usage text)', ''],
@@ -51,7 +52,7 @@ let app = reword(source, [
 ]);
 app = swap(app, /var FOLLOW_READER_URL = '[^']*';/, "var FOLLOW_READER_URL = location.origin + '/follow-reader.html';", 'FOLLOW_READER_URL');
 // last in <head>, so its rules win over the app's own
-app = swap(app, '</head>', read('app-shim.html') + '</head>', '</head> in index.html');
+app = swap(app, '</head>', read('app-shim.html') + read('app-popup.html') + '</head>', '</head> in index.html');
 emit('public/app.html', app);
 
 // ---- the video column ----
