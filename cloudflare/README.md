@@ -2,9 +2,9 @@
 
 公開先: https://shuseiiraikari.shunsuke5454.workers.dev
 
-本体と映像読み取りを、1つの画面にまとめた版です。GitHub Pages版・Apps Script版はそのまま残っています。
+映像(左)と修正依頼の入力(右)を、共通の見出し・色・文字でまとめた1つのページです。YouTubeのURLを貼って「動画を開く」を押し、確認で「このタブ」を許可すると追従が始まります。GitHub Pages版・Apps Script版はそのまま残っています。
 
-画面は、`build.mjs` が元のファイル(`../index.html`、`../follow-reader.html`、`../apps-script/Code.gs`)から組み立てます。直すのは元のファイルだけです。
+画面は、`build.mjs` が元のファイル(`../index.html`、`../follow-reader.html`、`../apps-script/Code.gs`)から組み立てます。機能を直すのは元のファイルです。この版だけの見た目と配置は `shell.html`(共通の見出しと左右の欄)、`app-shim.html`(右の欄)、`reader-embed.html`(左の映像の欄)にあります。元のファイルの置き換え対象の文言が変わると、組み立てがエラーで止まります。
 
 - 手元で動かす: このフォルダで `npx wrangler@4.152.0 dev --port 8791`
 - 公開する: このフォルダで `npx wrangler@4.152.0 deploy`(初回は先に `npx wrangler@4.152.0 login`)

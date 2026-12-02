@@ -3,38 +3,91 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>修正依頼テンプレ作成</title>
+<title>修正依頼テンプレ作成(編集中)</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text x='0' y='14' font-size='14'>🏀</text></svg>">
+<!--FONTS-->
 <style>
+/*TOKENS*/
+  * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
-  body { display: flex; background: #f4f5f7; }
-  iframe { border: 0; height: 100%; display: block; }
-  #app { flex: 1 1 0; min-width: 0; width: 100%; }
-  #side { flex: 0 0 64%; min-width: 0; position: relative; border-right: 1px solid #c5cad3; display: none; }
-  #side iframe { width: 100%; }
-  #sideClose { position: absolute; top: 6px; right: 8px; z-index: 2; font: 12px -apple-system, sans-serif; padding: 3px 10px; border: 1px solid #b8bec9; border-radius: 8px; background: #fff; cursor: pointer; }
+  body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  header { flex: 0 0 auto; display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--panel); }
+  h1 { font-family: var(--mono); font-weight: 600; font-size: 17px; margin: 0; white-space: nowrap; }
+  .wip { display: inline-block; vertical-align: middle; font-family: var(--sans); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--away) 22%, transparent); color: var(--away); border: 1px solid color-mix(in srgb, var(--away) 45%, transparent); }
+  #edited { margin-left: auto; font-size: 11px; color: var(--text-faint); white-space: nowrap; overflow: hidden; }
+  #theme { border: 1px solid var(--border); background: var(--panel); color: var(--text-dim); border-radius: 10px; padding: 5px 12px; font-size: 12.5px; font-family: var(--sans); cursor: pointer; white-space: nowrap; }
+  #theme:hover { border-color: var(--text-faint); color: var(--text); }
+  main { flex: 1 1 0; min-height: 0; display: flex; }
+  #video { flex: 1 1 0; min-width: 0; border-right: 1px solid var(--border); }
+  #form { flex: 0 0 clamp(440px, 38%, 660px); min-width: 0; }
+  iframe { border: 0; width: 100%; height: 100%; display: block; }
+  @media (max-width: 900px) {
+    main { flex-direction: column; }
+    #video { flex: 0 0 60%; border-right: 0; border-bottom: 1px solid var(--border); }
+    #form { flex: 1 1 0; min-height: 0; }
+    #edited { visibility: hidden; }
+  }
 </style>
 </head>
 <body>
-<div id="side"><button id="sideClose" type="button">読み取りを閉じる</button></div>
-<iframe id="app" src="/app.html" allow="clipboard-write"></iframe>
+<header>
+  <h1>修正依頼テンプレ作成 <span class="wip">編集中</span></h1>
+  <span id="edited"></span>
+  <button id="theme" type="button">画面の色を切り替え</button>
+</header>
+<main>
+  <div id="video"></div>
+  <div id="form"><iframe id="app" src="/app.html" title="修正依頼の入力" allow="clipboard-write"></iframe></div>
+</main>
 <script>
-  var side = document.getElementById('side'), reader = null;
-  // returns the reader's window, which the app treats exactly like the pop-up it used to open
+(function () {
+  var appFrame = document.getElementById('app'), videoPane = document.getElementById('video'), reader = null;
+  function appDoc() { try { return appFrame.contentDocument; } catch (e) { return null; } }
+
+  // the app keeps the colour choice; the header and the video column follow it
+  function syncTheme() {
+    var d = appDoc();
+    if (!d || !d.getElementById('themeToggle')) return;
+    var theme = d.documentElement.getAttribute('data-theme');
+    [document, reader && reader.contentDocument].forEach(function (doc) {
+      if (!doc || !doc.documentElement) return;
+      if (theme) doc.documentElement.setAttribute('data-theme', theme); else doc.documentElement.removeAttribute('data-theme');
+    });
+    document.getElementById('theme').textContent = d.getElementById('themeToggle').textContent;
+    var edited = d.getElementById('lastEditedLabel');
+    document.getElementById('edited').textContent = edited ? edited.textContent : '';
+  }
+  document.getElementById('theme').addEventListener('click', function () {
+    var d = appDoc();
+    if (d) { d.getElementById('themeToggle').click(); syncTheme(); }
+  });
+  appFrame.addEventListener('load', syncTheme);
+
+  // returns the video column's window, which the app treats exactly like the window it opens elsewhere
   window.flsOpenReader = function (url) {
     if (!reader) {
       reader = document.createElement('iframe');
       reader.id = 'reader';
+      reader.title = '映像';
       reader.allow = 'display-capture; autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write';
       reader.src = url;
-      side.appendChild(reader);
-      side.style.display = 'block';
+      reader.addEventListener('load', syncTheme);
+      videoPane.appendChild(reader);
     }
     return reader.contentWindow;
   };
-  document.getElementById('sideClose').addEventListener('click', function () {
-    if (reader) { reader.remove(); reader = null; }
-    side.style.display = 'none';
-  });
+
+  // video keys (space, arrows, j l , .) pressed in the form or on the header go to the video, except while typing
+  window.flsVideoKey = function (e) {
+    if (!reader || !reader.contentWindow || e.defaultPrevented) return;
+    if (e.target && (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable)) return;
+    var wrap = reader.contentDocument && reader.contentDocument.getElementById('playerWrap');
+    if (!wrap || wrap.style.display !== 'block') return; // no video yet: leave the keys to the page
+    var copy = new reader.contentWindow.KeyboardEvent('keydown', { key: e.key, code: e.code, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, cancelable: true });
+    if (!reader.contentWindow.dispatchEvent(copy)) e.preventDefault();
+  };
+  window.addEventListener('keydown', window.flsVideoKey);
+})();
 </script>
 </body>
 </html>

@@ -1,6 +1,12 @@
 <style>
+  /* the page's shared header carries the title and the colour switch; the video column is always there */
+  .hero > div:first-child, #themeToggle, #lastEditedLabel, #followToggle, #followOpenReader { display: none !important; }
   /* writing to the sheet is not available in the Cloudflare trial yet */
   #sheetWriteBtn, #headerSheetUrlWrap { display: none !important; }
+  body { padding-top: 12px; }
+  .hero { justify-content: flex-end; margin-bottom: 8px; }
+  /* the form column is narrow: one column, in the order the work goes (the result next to the generate button) */
+  @media (max-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr); } #resultColumn { order: 0; } }
 </style>
 <script>
 // Stands in for Apps Script's google.script.run so the app code runs unchanged: game loading goes to the Worker.
@@ -20,11 +26,18 @@
     };
   }
   window.google = { script: { run: runner() } };
-  // "open the reader window" shows the reader beside the app on the same page
+
+  var page = window.parent !== window && window.parent.flsOpenReader ? window.parent : null;
+  if (!page) return;
+  // what used to open the reader window now returns the video column of this page
   var nativeOpen = window.open;
   window.open = function (url, name) {
-    if (name === 'fls-follow-reader' && window.parent !== window && window.parent.flsOpenReader) return window.parent.flsOpenReader(url);
+    if (name === 'fls-follow-reader') return page.flsOpenReader(url);
     return nativeOpen.apply(window, arguments);
   };
+  // connect to it right away; there is nothing to open by hand
+  document.addEventListener('DOMContentLoaded', function () { document.getElementById('followOpenReader').click(); });
+  // the video keys work from this column too, except while typing
+  window.addEventListener('keydown', function (e) { page.flsVideoKey(e); });
 })();
 </script>

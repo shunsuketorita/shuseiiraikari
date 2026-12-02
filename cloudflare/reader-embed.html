@@ -1,0 +1,76 @@
+<!-- added to follow-reader.html by build.mjs: turns the reader window into the video column of the one page -->
+<!--FONTS-->
+<style>
+/*TOKENS*/
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); padding: 12px 14px; }
+  h1, .folds, #oncourt:empty { display: none !important; }
+  button { font-family: var(--sans); border: 1px solid var(--border); background: var(--panel); color: var(--text-dim); border-radius: 10px; }
+  button:hover:not(:disabled) { border-color: var(--text-faint); color: var(--text); }
+  button.primary, button.primary:hover:not(:disabled) { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
+  input[type="text"], select { background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 8px; font-family: var(--sans); }
+  input[type="text"]:focus, select:focus { outline: none; border-color: var(--primary); }
+  input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
+
+  #cfBar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; font-size: 13px; }
+  #cfBar #ytUrl { flex: 1 1 220px; min-width: 0; padding: 8px 10px; font-size: 14px; }
+  #cfBar button { padding: 8px 14px; font-size: 13px; }
+  #cfBar #captureThisTab:disabled, #cfBar #stopCapture:disabled { display: none; }
+  #cfBar:has(#stopCapture:not(:disabled)) #captureThisTab { display: none; }
+  #cfBar label { display: none; }
+  #cfEmpty { aspect-ratio: 16 / 9; max-height: calc(100vh - 220px); width: 100%; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; border: 1px dashed var(--border); border-radius: 12px; background: var(--panel); color: var(--text-dim); font-size: 13.5px; line-height: 1.9; margin-bottom: 8px; }
+  body:has(#playerWrap[style*="display: block"]) #cfEmpty { display: none; }
+  body:not(:has(#playerWrap[style*="display: block"])) #readout { max-width: none; }
+
+  #playerWrap { background: var(--bg); }
+  #ytCtl .hint, #readout .lab, details.fold > summary { color: var(--text-faint); }
+  #ytSeekRow { color: var(--text-dim); font-family: var(--mono); }
+  #readout, #ocSide, .panel, pre { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; color: var(--text); }
+  #readout .val, .oc-p b, .big { font-family: var(--mono); }
+  #status, #readout #status { color: var(--text-dim); }
+  .panel canvas { border-color: var(--border); }
+  .oc-name { color: var(--primary); }
+  #ocSide .oc-name { border-bottom-color: var(--border); }
+  .oc-badge { background: var(--success); }
+  .oc-p.oc-out { color: var(--danger); }
+  @keyframes ocIn { 0% { background: var(--success); color: #fff; transform: scale(1.12); } 12% { transform: scale(1); } 55% { background: color-mix(in srgb, var(--success) 28%, transparent); color: var(--text); } 100% { background: transparent; color: var(--text); } }
+  @keyframes ocOut { 0% { background: color-mix(in srgb, var(--danger) 28%, transparent); opacity: 1; max-height: 2.4em; } 70% { opacity: 1; max-height: 2.4em; } 100% { opacity: 0; max-height: 0; } }
+  @keyframes ocFlash { 0% { box-shadow: 0 0 0 3px var(--success); } 100% { box-shadow: 0 0 0 0 transparent; } }
+</style>
+<script>
+(function () {
+  try {
+    var theme = localStorage.getItem('fls_theme');
+    if (theme === 'light' || theme === 'dark') document.documentElement.setAttribute('data-theme', theme);
+  } catch (e) {}
+  // inside the one page the app is the neighbouring column, not the window that opened us
+  if (!window.opener && window.parent !== window) {
+    var app = window.parent.document.getElementById('app');
+    if (app) Object.defineProperty(window, 'opener', { configurable: true, get: function () { return app.contentWindow; } });
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    var $ = function (id) { return document.getElementById(id); };
+    var main = document.querySelector('.main');
+    var bar = document.createElement('div');
+    bar.id = 'cfBar';
+    $('ytEmbed').textContent = '動画を開く';
+    $('captureThisTab').textContent = '追従を開始';
+    $('captureThisTab').classList.add('primary');
+    $('stopCapture').textContent = '追従を停止';
+    $('ytUrl').removeAttribute('style');
+    $('ytUrl').placeholder = 'YouTubeのURLを貼り付け';
+    // moving the elements keeps what the reader attached to them
+    bar.append($('ytUrl'), $('ytEmbed'), $('captureThisTab'), $('stopCapture'), $('auto').parentNode);
+    var empty = document.createElement('div');
+    empty.id = 'cfEmpty';
+    empty.innerHTML = '<div>上の欄にYouTubeのURLを貼って「動画を開く」を押してください。<br>確認が出たら「このタブ」を許可すると、右のプレー一覧が映像に追従します。</div>';
+    main.before(bar, empty);
+
+    // opening a video by hand also starts following: the same click is what lets the browser ask for the tab
+    $('ytEmbed').addEventListener('click', function (e) {
+      var ok = /(youtu\.be\/|[?&]v=|\/embed\/|\/live\/|\/shorts\/)[A-Za-z0-9_-]{11}/.test($('ytUrl').value);
+      if (e.isTrusted && ok && $('stopCapture').disabled) $('captureThisTab').click();
+    });
+    $('ytUrl').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing) $('ytEmbed').click(); });
+  });
+})();
+</script>
