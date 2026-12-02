@@ -1,12 +1,11 @@
 <style>
-  /* the page's shared header carries the title and the colour switch; the video column is always there */
-  .hero > div:first-child, #themeToggle, #lastEditedLabel, #followToggle, #followOpenReader { display: none !important; }
+  /* the page's shared header carries the title, the colour switch and the date / worker; the video column is always there */
+  .hero, #followToggle, #followOpenReader { display: none !important; }
   /* no how-to texts on this version */
   .usage-guide, #gameLoadPanel > .section-sub, #followBody > .section-sub:not(#followStatus) { display: none !important; }
   /* the sheet is asked for in the page's start pop-up */
   #headerSheetUrlWrap { display: none !important; }
-  body { padding-top: 12px; }
-  .hero { justify-content: flex-end; margin-bottom: 8px; }
+  body { padding-top: 8px; }
   /* the form column is narrow: one column, in the order the work goes (the result next to the generate button) */
   @media (max-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr); } #resultColumn { order: 0; } }
 </style>
@@ -14,8 +13,8 @@
 // Stands in for Apps Script's google.script.run so the app code runs unchanged: game loading goes to the Worker,
 // writing to the sheet goes through a small window of the Apps Script web app (apps-script/bridge.html).
 (function () {
-  // every visit starts with no teams and no jersey numbers (the sheet address is the thing that is kept)
-  try { localStorage.removeItem('fls_team_current'); localStorage.removeItem('fls_roster'); } catch (e) {}
+  // every visit starts with no teams and no jersey numbers (the sheet address is the thing that is kept), and with that panel closed
+  try { localStorage.removeItem('fls_team_current'); localStorage.removeItem('fls_roster'); localStorage.setItem('fls_team_panel_collapsed', '1'); } catch (e) {}
 
   var WRITE_URL = 'https://script.google.com/macros/s/AKfycbwdDcfWmUMUhvt794qcsQlcs8s_xPq7jUWG-rJ09gVzPwJWgIkTq3hLguNWtKjkB0hEog/exec';
   var WRITE_ORIGIN = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;

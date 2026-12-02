@@ -44,6 +44,18 @@ let app = reword(source, [
   ['読み取りウィンドウで映像の共有がまだ始まっていません(「このタブの動画部分を読み取り対象にする」を押してください)', '追従はまだ始まっていません'],
   ['読み取りウィンドウを開きました。そこでYouTubeを埋め込み、囲む範囲を指定してください。', ''],
   ['フォームを入力して「スプレッドシート用に生成してコピー」を押してください。', 'まだ生成していません'],
+  // the one-line follow status and the narrow column: short words
+  ["followSetStatus('読み取り: ' + reading + ' → ' + p.time.replace('残り', '') + ' ' + p.team + ' ' + p.desc + note);", 'followSetStatus(reading + note);'],
+  ["followSetStatus('読み取り: ' + reading + '(位置を特定できませんでした)');", "followSetStatus(reading + ' 位置不明');"],
+  ["note = '(大きく離れた読み取りです' + (chk && chk.contradicts ? '。映像の流れと合わないため慎重に' : (strong || supported ? '' : '。得点が合わないため慎重に')) + '。確認中 ' + g.have + '/' + g.need + ')';", "note = ' 確認中 ' + g.have + '/' + g.need;"],
+  ["'映像が一時停止中のため、読み取りを止めています'", "'一時停止中'"],
+  ["'映像にスコアボードが映っていません(リプレイ・CMなど)。映ったら追従を続けます'", "'スコアボードなし'"],
+  ["'休憩中(ハーフタイムなど)のため、一覧は動かしません'", "'休憩中'"],
+  ["[followHeld ? '追従を一時停止中(プレーを選んだため)' : '', followSeekMsg, followStateMsg].filter(Boolean).join(' / ')", "followSeekMsg || (followHeld ? '追従を止めています' : followStateMsg)"],
+  ['先に上の「読み込む」で試合を読み込んでください。', '試合を読み込んでください'],
+  ['> プレーをクリックで映像を移動(試験)</label>', '> クリックで映像移動</label>'],
+  ['>選んだプレーの修正へ進む</button>', '>修正へ進む</button>'],
+  ["toggle.textContent = q.name + '(' + q.plays.length + '件)';", "toggle.textContent = q.name.replace(/第(\\d+)クォーター/, '$1Q');"],
   ['<p class="section-sub" style="margin:0;">このプレーを消す指摘を「', '<p class="section-sub" style="display:none">このプレーを消す指摘を「'],
   ['<p class="section-sub" style="margin:0;">上のピリオド・クロックの交代をまとめて削除します。', '<p class="section-sub" style="display:none">上のピリオド・クロックの交代をまとめて削除します。']
 ]);
@@ -64,7 +76,10 @@ let reader = reword(read('../follow-reader.html'), [
   ["var rememberedUrl = lsGet(URL_KEY, '');", "var rememberedUrl = ''; // this version starts blank every visit"],
   ['画面共有を停止しました', '追従を停止しました'],
   ['埋め込みました。再生できない場合は、動画の持ち主が埋め込みを許可していません。', ''],
-  ['一時停止中は読み取りを止めています(再生・コマ送り・移動で再開します)', '一時停止中'],
+  // the follow state is told once, in the line above the play list
+  ['一時停止中は読み取りを止めています(再生・コマ送り・移動で再開します)', ''],
+  ['function seekSay(text, done) { setStatus(text);', "function seekSay(text, done) { setStatus('');"],
+  ["setStatus(label + ': ' + video.videoWidth + '×' + video.videoHeight);", "setStatus(cropTab ? '' : label);"],
   ['読み取りの詳細・範囲の調整(通常は不要)', '読み取りの詳細'],
   [' ※音は切ってあります(「音」ボタンで戻せます)', '(消音中)'],
   ['ウィンドウを大きくするか、ページの一番上に戻してください。', 'ブラウザの画面を大きくするか、映像の欄を一番上に戻してください。'],

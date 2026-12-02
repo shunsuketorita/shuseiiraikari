@@ -15,6 +15,9 @@
   h1 { font-family: var(--mono); font-weight: 600; font-size: 17px; margin: 0; white-space: nowrap; }
   .wip { display: inline-block; vertical-align: middle; font-family: var(--sans); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--away) 22%, transparent); color: var(--away); border: 1px solid color-mix(in srgb, var(--away) 45%, transparent); }
   #edited { margin-left: auto; font-size: 11px; color: var(--text-faint); white-space: nowrap; overflow: hidden; }
+  #meta { display: flex; gap: 6px; }
+  #meta[hidden] { display: none; }
+  #meta input { width: 56px; padding: 5px 6px; text-align: center; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font: 12.5px var(--sans); }
   #links, #theme { border: 1px solid var(--border); background: var(--panel); color: var(--text-dim); border-radius: 10px; padding: 5px 12px; font-size: 12.5px; font-family: var(--sans); cursor: pointer; white-space: nowrap; }
   #links:hover, #theme:hover { border-color: var(--text-faint); color: var(--text); }
   main { flex: 1 1 0; min-height: 0; display: flex; }
@@ -52,6 +55,7 @@
 <header>
   <h1>修正依頼テンプレ作成 <span class="wip">編集中</span></h1>
   <span id="edited"></span>
+  <span id="meta" hidden><input id="mDate" type="text" aria-label="作業日" placeholder="作業日"><input id="mWorker" type="text" aria-label="作業者" placeholder="作業者"></span>
   <button id="links" type="button">リンクを入力</button>
   <button id="theme" type="button">画面の色を切り替え</button>
 </header>
@@ -102,6 +106,23 @@
     if (d) { d.getElementById('themeToggle').click(); syncTheme(); }
   });
   appFrame.addEventListener('load', syncTheme);
+  // date and worker are the app's own fields, shown up here
+  var META = [['mDate', 'headerWorkDateInput'], ['mWorker', 'headerWorkerInput']];
+  function syncMeta() {
+    var d = appDoc();
+    if (!d || !d.getElementById('headerWorkDateInput')) return;
+    META.forEach(function (m) { document.getElementById(m[0]).value = d.getElementById(m[1]).value; });
+    document.getElementById('meta').hidden = false;
+  }
+  META.forEach(function (m) {
+    document.getElementById(m[0]).addEventListener('input', function () {
+      var d = appDoc(), field = d && d.getElementById(m[1]);
+      if (!field) return;
+      field.value = this.value;
+      field.dispatchEvent(new appFrame.contentWindow.Event('input'));
+    });
+  });
+  appFrame.addEventListener('load', syncMeta);
 
   // ---- how wide the two columns are ----
   var WIDTH_KEY = 'fls_cf_formw', split = document.getElementById('split'), main = split.parentNode, formW = 0, grab = null;

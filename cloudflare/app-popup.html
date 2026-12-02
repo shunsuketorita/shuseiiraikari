@@ -11,11 +11,48 @@
   /* the generate button belongs to the pop-up */
   body:not(.cf-pop-open) #stickyActionBar { display: none; }
   body:not(.cf-pop-open) { padding-bottom: 24px; }
-  #cfManual { display: block; width: 100%; margin-top: 18px; padding: 10px; }
 
-  /* a loaded game: its address and the explanations are folded away */
-  #cfGame { display: none; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 0; font-size: 13.5px; font-weight: 700; }
-  #gameLoadPanel.cf-loaded #cfGame { display: flex; }
+  /* the play list is the main thing in this column: everything above it is kept to a few lines */
+  #gameLoadPanel { padding: 10px 12px 12px; margin-bottom: 0; }
+  .panel:has(> #teamRosterBody.collapsed) { display: none; } /* team names and numbers: opened by its button */
+  #cfGame { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+  #cfGame button { padding: 4px 10px; font-size: 12px; }
+  #cfName { flex: 1 1 8em; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 700; }
+  #cfName b:first-child { color: var(--home); }
+  #cfName b:last-child { color: var(--away); }
+  #cfName span { margin: 0 6px; font-weight: 400; font-size: 12px; color: var(--text-faint); }
+  #gameLoadPanel:not(.cf-loaded) #cfAgain { display: none; }
+  #gameLoadPanel.cf-loaded > .section-label { display: none; }
+  #gameLoadPanel > .row:has(#followBody) { margin-top: 8px !important; }
+  #followBody { margin-top: 0 !important; }
+
+  /* one line of fixed height says what the following is doing, so the list never jumps */
+  #cfStatus { display: flex; align-items: center; gap: 8px; height: 32px; margin-top: 6px; padding: 0 10px; overflow: hidden; border-radius: 8px; background: var(--panel-2); font-size: 12.5px; color: var(--text-dim); }
+  #cfStatus::before { content: ''; flex: 0 0 8px; height: 8px; border-radius: 50%; background: var(--success); }
+  #cfStatus:has(#followStatus:empty):has(#followBarText:empty)::before { background: var(--border); }
+  #cfStatus:has(#followBarText:not(:empty))::before { background: var(--away); }
+  #cfStatus:has(#followBar[style*="display: flex"]) #followStatus { display: none; }
+  #followStatus, #followBarText { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  #followStatus { margin: 0 !important; min-height: 0 !important; font-size: inherit; color: inherit; font-family: var(--mono); }
+  #followBar { flex: 1 1 0; min-width: 0; flex-wrap: nowrap !important; gap: 8px !important; margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important; }
+  #followBar button { flex: 0 0 auto; padding: 2px 10px; font-size: 12px; }
+
+  /* quarters side by side above the list, so they stay in reach while the list scrolls */
+  #gameLoadResults { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  #gameLoadResults .game-quarter-block { display: contents; }
+  #gameLoadResults .game-quarter-toggle { order: 0; flex: 1 1 0; width: auto; margin: 0; padding: 6px 4px; text-align: center; font-family: var(--mono); font-weight: 700; }
+  #gameLoadResults .game-quarter-block:has(> .game-play-list[style*="display: block"]) > .game-quarter-toggle { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
+  #gameLoadResults .game-play-list { order: 1; flex: 0 0 100%; min-width: 0; margin-top: 0; }
+
+  /* whose play it is, at a glance; substitutions step back */
+  .game-play-row { border-left: 4px solid transparent; }
+  .game-play-row[data-side="home"] { border-left-color: var(--home); }
+  .game-play-row[data-side="away"] { border-left-color: var(--away); }
+  .game-play-row[data-side="home"] .game-play-team { color: var(--home); }
+  .game-play-row[data-side="away"] .game-play-team { color: var(--away); }
+  .game-play-row.cf-sub:not(.now):not(.selected):not(:hover) { opacity: .5; padding-top: 5px; padding-bottom: 5px; }
+  .game-play-row.now { box-shadow: none; outline: 2px solid var(--primary); outline-offset: -2px; }
+
   #gameLoadPanel.cf-loaded > .row:has(> #gameLoadInput),
   #gameLoadPanel.cf-loaded > .row:has(> #gameLoadBtn) { display: none !important; } /* (the button row sets display inline) */
 </style>
@@ -64,19 +101,49 @@ document.addEventListener('DOMContentLoaded', function () {
   // show the generated rows as soon as they are made
   new MutationObserver(function () { if (document.body.classList.contains('cf-pop-open')) sheet.scrollTop = sheet.scrollHeight; }).observe($('outputText'), { childList: true });
 
-  var manual = make('button', 'cfManual', '手入力で修正を作る');
-  manual.addEventListener('click', function () { chosen = ''; open(''); });
-  gamePanel.before(manual);
-
-  // once a game is loaded only its name stays; the address is entered once per game
-  var line = make('div', 'cfGame'), name = make('span'), again = make('button', 'cfAgain', '別の試合にする');
-  line.append(name, again);
+  // one line at the top: the game, and the buttons for what is not on the screen all the time
+  var line = make('div', 'cfGame'), name = make('span', 'cfName'), roster = make('button', 'cfRoster', '背番号'), manual = make('button', 'cfManual', '手入力'), again = make('button', 'cfAgain', '別の試合');
+  line.append(name, roster, manual, again);
   gamePanel.querySelector('.section-label').after(line);
+  manual.addEventListener('click', function () { chosen = ''; open(''); });
+  roster.addEventListener('click', function () { $('teamRosterToggle').click(); window.scrollTo(0, 0); fitList(); });
   again.addEventListener('click', function () { gamePanel.classList.remove('cf-loaded'); $('gameLoadInput').select(); });
+
+  var status = make('div', 'cfStatus');
+  results.before(status);
+  status.append($('followStatus'), $('followBar'));
+  status.addEventListener('mouseenter', function () { status.title = $('followBarText').textContent || $('followStatus').textContent; });
+
+  // each row says whose play it is
+  function paintRows() {
+    var home = $('homeName').value.trim(), away = $('awayName').value.trim();
+    results.querySelectorAll('.game-play-row').forEach(function (row) {
+      var team = row.children[1].textContent.trim();
+      row.dataset.side = team && team === home ? 'home' : (team && team === away ? 'away' : '');
+      row.classList.toggle('cf-sub', /プレイヤー(イン|アウト)/.test(row.children[2].textContent));
+    });
+  }
+  function showName() {
+    var parts = [document.createElement('b'), document.createElement('span'), document.createElement('b')];
+    parts[0].textContent = $('homeName').value; parts[1].textContent = 'vs'; parts[2].textContent = $('awayName').value;
+    name.replaceChildren.apply(name, parts);
+  }
+  // the open quarter takes the rest of the window, so the page itself does not need to scroll
+  function fitList() {
+    [].forEach.call(results.querySelectorAll('.game-play-list'), function (list) {
+      if (list.style.display !== 'block') return;
+      var h = Math.max(240, Math.floor(window.innerHeight - list.getBoundingClientRect().top - window.scrollY - 36)) + 'px';
+      if (list.style.maxHeight !== h) list.style.maxHeight = h;
+    });
+  }
+  window.addEventListener('resize', fitList);
+  results.addEventListener('click', fitList);
+  setInterval(fitList, 800);
   new MutationObserver(function () {
     var loaded = results.children.length > 0;
-    if (loaded) name.textContent = $('homeName').value + ' vs ' + $('awayName').value;
+    if (loaded) { showName(); paintRows(); }
     gamePanel.classList.toggle('cf-loaded', loaded);
   }).observe(results, { childList: true });
+  ['homeName', 'awayName'].forEach(function (id) { $(id).addEventListener('input', function () { if (results.children.length) { showName(); paintRows(); } }); });
 });
 </script>
