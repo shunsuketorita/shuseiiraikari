@@ -66,7 +66,7 @@
 </style>
 </head>
 <body>
-<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-02(音量・全画面キー)</span></h1>
+<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-02(字幕を切る)</span></h1>
 
 <div class="folds">
 <details class="fold">
@@ -388,7 +388,10 @@
     var info = d.info;
     if ((d.event === 'infoDelivery' || d.event === 'initialDelivery') && info) {
       if (typeof info.currentTime === 'number') ytTime = info.currentTime;
-      if (typeof info.playerState === 'number') { ytState = info.playerState; ytApiState = info.playerState; }
+      if (typeof info.playerState === 'number') {
+        if (info.playerState === 1 && ytApiState !== 1) ytCapsOffSoon();
+        ytState = info.playerState; ytApiState = info.playerState;
+      }
       if (typeof info.muted === 'boolean') { ytMuted = info.muted; ytSoundShow(); }
       if (typeof info.volume === 'number') { ytVolume = Math.round(info.volume); ytSoundShow(); }
       if (typeof info.playbackRate === 'number') ytRateShow(info.playbackRate);
@@ -396,6 +399,10 @@
       ytShowTime();
     }
   });
+  // captions would cover the picture, and YouTube's own button for them is under our click layer: switch them off.
+  // The caption module only arrives once the video plays, sometimes a moment later, hence the repeats.
+  function ytCapsOff() { ytCmd('unloadModule', ['captions']); ytCmd('unloadModule', ['cc']); }
+  function ytCapsOffSoon() { [0, 700, 2000, 5000].forEach(function (ms) { setTimeout(ytCapsOff, ms); }); }
   function ytSeekBy(dt) { ytTime = Math.max(0, ytTime + dt); ytCmd('seekTo', [ytTime, true]); ytShowTime(); }
   $('ytSeek').addEventListener('input', function () {
     if (!ytDur) return;
