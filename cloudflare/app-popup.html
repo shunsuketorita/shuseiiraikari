@@ -139,6 +139,23 @@ document.addEventListener('DOMContentLoaded', function () {
   window.addEventListener('resize', fitList);
   results.addEventListener('click', fitList);
   setInterval(fitList, 800);
+  // while following, the column holds still in one place: its top in view and the current play in the middle of the list.
+  // Someone looking through the list is left alone, and brought back a few seconds after they stop.
+  var touched = 0;
+  ['wheel', 'pointerdown', 'touchstart'].forEach(function (type) { results.addEventListener(type, function () { touched = Date.now(); }, { passive: true }); });
+  window.addEventListener('message', function (e) { // (after the app's own listener has moved the list)
+    if (!e.data || e.data.type !== 'fls-follow' || !$('followAuto').checked || Date.now() - touched < 6000) return;
+    if (document.body.classList.contains('cf-pop-open') || !$('teamRosterBody').classList.contains('collapsed')) return;
+    if ($('followResume').style.display !== 'none') return; // a play has been picked to work on
+    var row = results.querySelector('.game-play-row.now');
+    if (!row) return;
+    var list = row.parentNode;
+    if (list.style.display !== 'block') list.parentNode.querySelector('.game-quarter-toggle').click();
+    window.scrollTo(0, 0);
+    fitList();
+    list.scrollTop = Math.max(0, row.offsetTop - list.clientHeight / 2 + row.offsetHeight / 2);
+  });
+
   new MutationObserver(function () {
     var loaded = results.children.length > 0;
     if (loaded) { showName(); paintRows(); }

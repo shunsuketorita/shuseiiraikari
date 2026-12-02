@@ -66,7 +66,7 @@
 </style>
 </head>
 <body>
-<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-02(休憩中)</span></h1>
+<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-03(Sキー)</span></h1>
 
 <div class="folds">
 <details class="fold">
@@ -317,6 +317,10 @@
     cropTab = false;
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
     stream = null;
+    if (source && source.kind === 'video') { // otherwise the last picture would go on being read
+      source = null; video.srcObject = null;
+      NAMES.forEach(function (n) { $(LIVE_IDS[n]).textContent = '-'; });
+    }
     clearInterval(previewTimer);
     $('startCapture').disabled = false; $('stopCapture').disabled = true;
     $('setup').open = true;
@@ -475,6 +479,11 @@
       return;
     }
     if (e.code === 'KeyM' || e.key === 'm') { e.preventDefault(); if (!e.repeat) ytMuteToggle(); return; }
+    if (e.code === 'KeyS' || e.key === 's') { // stop following, or start it again (the key press is what lets the browser ask for the tab)
+      e.preventDefault();
+      if (!e.repeat) ($('stopCapture').disabled ? $('captureThisTab') : $('stopCapture')).click();
+      return;
+    }
     if (e.code === 'KeyF' || e.key === 'f') { e.preventDefault(); if (!e.repeat) toggleFull(); return; }
     if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); ytVolumeStep(e.key === 'ArrowUp' ? 5 : -5); return; }
     if (e.key === ' ' || e.key === 'k') a = 'toggle';
