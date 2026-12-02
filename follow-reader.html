@@ -66,7 +66,7 @@
 </style>
 </head>
 <body>
-<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-03(Sキー)</span></h1>
+<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-03(チームの色)</span></h1>
 
 <div class="folds">
 <details class="fold">
@@ -374,6 +374,7 @@
     var savedPos = lsGet(POS_KEY, null);
     if (!start && savedPos && savedPos.id === id && savedPos.t > 5) start = Math.max(0, Math.floor(savedPos.t) - 2);
     lsSet(URL_KEY, url);
+    if (id !== curVid) teamColourReset();
     ytTime = start || 0; ytDur = 0; obs = []; cancelSeek(); curVid = id;
     $('ytFrame').src = 'https://www.youtube.com/embed/' + id + '?rel=0&playsinline=1' + (start ? '&start=' + start : '') + '&controls=0&fs=0&iv_load_policy=3&modestbranding=1&enablejsapi=1&disablekb=1&origin=' + encodeURIComponent(location.origin);
     $('playerWrap').style.display = 'block';
@@ -957,6 +958,70 @@
     return inBreak;
   }
 
+  // ---- team colours ----
+  // The two team-name boxes on the B.LEAGUE scoreboard are painted in the teams' colours (fractions of the 16:9 picture,
+  // home on the left). They are only sampled while the whole board is readable, and believed once several samples agree.
+  var TEAM_BOXES = [{ x: .356, y: .886, w: .071, h: .046 }, { x: .569, y: .886, w: .071, h: .046 }];
+  var colourSeen = [[], []], colourNow = [null, null], swatch = document.createElement('canvas');
+  swatch.width = 48; swatch.height = 16;
+  function toHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2, d = max - min;
+    if (!d) return { h: 0, s: 0, l: l };
+    var h = max === r ? (g - b) / d + (g < b ? 6 : 0) : (max === g ? (b - r) / d + 2 : (r - g) / d + 4);
+    return { h: h * 60, s: d / (1 - Math.abs(2 * l - 1)), l: l };
+  }
+  function hueGap(a, b) { var d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; }
+  // the colour that fills the box, ignoring the white lettering and black edges; null if no one colour does (white or black team)
+  function boxColour(box) {
+    var w = srcW(), h = srcH();
+    if (!w || !h || w / h > 1.8) return null;
+    var pic = picBox(w / h), ctx = swatch.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(source.el, box.x * w, (pic.top + box.y * pic.h) * h, box.w * w, box.h * pic.h * h, 0, 0, 48, 16);
+    var d = ctx.getImageData(0, 0, 48, 16).data, px = [], bins = [], i, best = 0;
+    for (i = 0; i < 24; i++) bins.push(0);
+    for (i = 0; i < d.length; i += 4) {
+      var c = toHsl(d[i], d[i + 1], d[i + 2]);
+      if (c.s < 0.35 || c.l < 0.1 || c.l > 0.75) continue;
+      px.push(c); bins[Math.floor(c.h / 15) % 24]++;
+    }
+    function around(k) { return bins[(k + 23) % 24] + bins[k] + bins[(k + 1) % 24]; }
+    for (i = 1; i < 24; i++) if (around(i) > around(best)) best = i;
+    if (around(best) < 0.35 * 48 * 16) return null;
+    var x = 0, y = 0, s = 0, n = 0;
+    px.forEach(function (c) {
+      if (hueGap(c.h, best * 15 + 7.5) > 22.5) return;
+      x += Math.cos(c.h * Math.PI / 180); y += Math.sin(c.h * Math.PI / 180); s += c.s; n++;
+    });
+    return { h: (Math.round(Math.atan2(y, x) * 180 / Math.PI) + 360) % 360, s: Math.round(100 * s / n) };
+  }
+  function teamColourStep() {
+    if (!usingDefaults) return; // hand-drawn regions mean a different board: its boxes are somewhere else
+    var changed = false;
+    TEAM_BOXES.forEach(function (box, i) {
+      var c = boxColour(box), seen = colourSeen[i];
+      if (!c) return;
+      seen.push(c); if (seen.length > 4) seen.shift();
+      if (seen.filter(function (o) { return hueGap(o.h, c.h) < 12; }).length >= 3 && (!colourNow[i] || hueGap(colourNow[i].h, c.h) >= 12)) { colourNow[i] = c; changed = true; }
+    });
+    if (changed) shareColours();
+  }
+  function teamColourReset() { colourSeen = [[], []]; if (colourNow[0] || colourNow[1]) { colourNow = [null, null]; shareColours(); } }
+  // the same colour as text: lightened for the dark screen, darkened for the light one
+  function shareColours() {
+    var teams = colourNow.map(function (c) {
+      if (!c) return null;
+      var tone = 'hsl(' + c.h + ' ' + Math.max(60, Math.min(90, c.s)) + '% ';
+      return { dark: tone + '68%)', light: tone + '36%)' };
+    });
+    var root = document.documentElement;
+    ['home', 'away'].forEach(function (side, i) {
+      root.classList.toggle('cf-team-' + side, !!teams[i]);
+      if (teams[i]) { root.style.setProperty('--team-' + side + '-d', teams[i].dark); root.style.setProperty('--team-' + side + '-l', teams[i].light); }
+    });
+    toApp({ type: 'fls-team-colors', teams: teams });
+  }
+
   function liveText(name, v) {
     if (!v) return '-';
     return name === 'period' ? (v.q === 'OT' ? 'OT' : v.q + 'Q') : name === 'clock' ? v.min + ':' + String(v.sec).padStart(2, '0') : v.home + ' - ' + v.away;
@@ -1132,6 +1197,7 @@
       // misread, filled from recent readings); with none or one it is a replay/commercial/close-up and whatever was "read" is noise
       var nRead = NAMES.filter(function (n) { return readings[n]; }).length, boardSeen = nRead >= 2;
       seekStep(readings, tickStart, tickYt);
+      if (nRead === 3) teamColourStep();
       if (boardSeen && breakNow(readings)) {
         boardMisses = 0;
         $(LIVE_IDS.period).textContent = readings.period && readings.period.ht ? 'HT' : '休憩';

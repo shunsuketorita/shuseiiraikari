@@ -30,7 +30,7 @@
   #cfStatus { display: flex; align-items: center; gap: 8px; height: 32px; margin-top: 6px; padding: 0 10px; overflow: hidden; border-radius: 8px; background: var(--panel-2); font-size: 12.5px; color: var(--text-dim); }
   #cfStatus::before { content: ''; flex: 0 0 8px; height: 8px; border-radius: 50%; background: var(--success); }
   #cfStatus:has(#followStatus:empty):has(#followBarText:empty)::before { background: var(--border); }
-  #cfStatus:has(#followBarText:not(:empty))::before { background: var(--away); }
+  #cfStatus:has(#followBarText:not(:empty))::before { background: #d9a441; }
   #cfStatus:has(#followBar[style*="display: flex"]) #followStatus { display: none; }
   #followStatus, #followBarText { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   #followStatus { margin: 0 !important; min-height: 0 !important; font-size: inherit; color: inherit; font-family: var(--mono); }
@@ -44,6 +44,15 @@
   #gameLoadResults .game-quarter-block:has(> .game-play-list[style*="display: block"]) > .game-quarter-toggle { background: var(--primary); border-color: var(--primary); color: var(--primary-text); }
   #gameLoadResults .game-play-list { order: 1; flex: 0 0 100%; min-width: 0; margin-top: 0; }
 
+  /* once the scoreboard has been read, the two teams wear the colours of their boxes on it */
+  :root.cf-team-home { --home: var(--team-home-d); }
+  :root.cf-team-away { --away: var(--team-away-d); }
+  :root.cf-team-home[data-theme="light"] { --home: var(--team-home-l); }
+  :root.cf-team-away[data-theme="light"] { --away: var(--team-away-l); }
+  @media (prefers-color-scheme: light) {
+    :root.cf-team-home:not([data-theme="dark"]) { --home: var(--team-home-l); }
+    :root.cf-team-away:not([data-theme="dark"]) { --away: var(--team-away-l); }
+  }
   /* whose play it is, at a glance; substitutions step back */
   .game-play-row { border-left: 4px solid transparent; }
   .game-play-row[data-side="home"] { border-left-color: var(--home); }
@@ -139,6 +148,16 @@ document.addEventListener('DOMContentLoaded', function () {
   window.addEventListener('resize', fitList);
   results.addEventListener('click', fitList);
   setInterval(fitList, 800);
+  window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || !e.data || e.data.type !== 'fls-team-colors') return;
+    var root = document.documentElement;
+    ['home', 'away'].forEach(function (side, i) {
+      var c = e.data.teams[i];
+      root.classList.toggle('cf-team-' + side, !!c);
+      if (c) { root.style.setProperty('--team-' + side + '-d', c.dark); root.style.setProperty('--team-' + side + '-l', c.light); }
+    });
+  });
+
   // while following, the column holds still in one place: its top in view and the current play in the middle of the list.
   // Someone looking through the list is left alone, and brought back a few seconds after they stop.
   var touched = 0;

@@ -32,6 +32,15 @@
   #status, #readout #status { color: var(--text-dim); }
   .panel canvas { border-color: var(--border); }
   .oc-name { color: var(--primary); }
+  /* the lineup names in the teams' colours, once read from the scoreboard (home is the first line) */
+  :root.cf-team-home .oc-team:first-child .oc-name { color: var(--team-home-d); }
+  :root.cf-team-away .oc-team:nth-child(2) .oc-name { color: var(--team-away-d); }
+  :root.cf-team-home[data-theme="light"] .oc-team:first-child .oc-name { color: var(--team-home-l); }
+  :root.cf-team-away[data-theme="light"] .oc-team:nth-child(2) .oc-name { color: var(--team-away-l); }
+  @media (prefers-color-scheme: light) {
+    :root.cf-team-home:not([data-theme="dark"]) .oc-team:first-child .oc-name { color: var(--team-home-l); }
+    :root.cf-team-away:not([data-theme="dark"]) .oc-team:nth-child(2) .oc-name { color: var(--team-away-l); }
+  }
   #ocSide .oc-name { border-bottom-color: var(--border); }
   .oc-badge { background: var(--success); }
   .oc-p.oc-out { color: var(--danger); }
