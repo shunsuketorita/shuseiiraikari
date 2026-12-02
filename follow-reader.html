@@ -32,10 +32,11 @@
   #ytBox { position: relative; }
   #ytFrame { width: 100%; aspect-ratio: 16 / 11; border: 0; border-radius: 8px; background: #000; display: block; }
   #ytShield { position: absolute; inset: 0; cursor: pointer; }
+  #ytBox:fullscreen { background: #000; display: flex; align-items: center; justify-content: center; }
+  #ytBox:fullscreen #ytFrame { width: min(100vw, calc(100vh * 16 / 11)); border-radius: 0; }
   #ytCtl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; }
   #ytRates { display: inline-flex; gap: 2px; margin-left: 4px; }
   #ytCtl button, #ytCtl select { padding: 4px 8px; font-size: 12px; }
-  #ytCtl .hint { font-size: 11px; color: #888; margin-left: 4px; }
   #ytSeekRow { display: flex; gap: 8px; align-items: center; margin-top: 6px; font-size: 12px; font-family: ui-monospace, Menlo, monospace; }
   #ytSeek { flex: 1 1 auto; }
   #readout { display: flex; flex-wrap: wrap; gap: 4px 22px; align-items: baseline; background: #fff; border: 1px solid #dde1e6; border-radius: 10px; padding: 6px 12px; margin-top: 4px; max-width: calc((100vh - 300px) * 16 / 11); min-width: 320px; }
@@ -65,7 +66,7 @@
 </style>
 </head>
 <body>
-<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-02(数字の読み方)</span></h1>
+<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-02(音量・全画面キー)</span></h1>
 
 <div class="folds">
 <details class="fold">
@@ -97,7 +98,7 @@
   <div id="playerWrap">
     <div id="ytBox">
       <iframe id="ytFrame" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin"></iframe>
-      <div id="ytShield" title="クリックで再生/停止"></div>
+      <div id="ytShield"></div>
     </div>
     <div id="ytSeekRow"><input type="range" id="ytSeek" min="0" max="1000" value="0"><span id="ytTimeLbl">0:00 / 0:00</span></div>
     <div id="ytCtl">
@@ -106,7 +107,6 @@
       <button data-yt="step:1">コマ▶</button><button data-yt="seek:1">1秒</button><button data-yt="seek:5">5秒⏩</button>
       <button id="ytMuteBtn" title="音の入/切">音: 入</button>
       <span id="ytRates" title="再生速度"><button data-rate="0.25">0.25×</button><button data-rate="0.5">0.5×</button><button data-rate="1" class="primary">1×</button><button data-rate="1.5">1.5×</button><button data-rate="2">2×</button></span>
-      <span class="hint">キー: スペース=再生/停止 ←→=5秒 j l=10秒 , .=1コマ Shift+, Shift+.=速度</span>
     </div>
   </div>
   <div id="readout">
@@ -389,7 +389,8 @@
     if ((d.event === 'infoDelivery' || d.event === 'initialDelivery') && info) {
       if (typeof info.currentTime === 'number') ytTime = info.currentTime;
       if (typeof info.playerState === 'number') { ytState = info.playerState; ytApiState = info.playerState; }
-      if (typeof info.muted === 'boolean') { ytMuted = info.muted; $('ytMuteBtn').textContent = ytMuted ? '音: 切' : '音: 入'; }
+      if (typeof info.muted === 'boolean') { ytMuted = info.muted; ytSoundShow(); }
+      if (typeof info.volume === 'number') { ytVolume = Math.round(info.volume); ytSoundShow(); }
       if (typeof info.playbackRate === 'number') ytRateShow(info.playbackRate);
       if (typeof info.duration === 'number' && info.duration > 0) ytDur = info.duration;
       ytShowTime();
@@ -416,7 +417,21 @@
     var b = e.target.closest('button[data-yt]');
     if (b) ytAction(b.getAttribute('data-yt'));
   });
-  $('ytMuteBtn').addEventListener('click', function () { ytCmd(ytMuted ? 'unMute' : 'mute'); });
+  var ytVolume = null;
+  function ytSoundShow() { $('ytMuteBtn').textContent = ytMuted ? '音: 切' : '音: ' + (ytVolume == null ? '入' : ytVolume + '%'); }
+  function ytMuteToggle() { ytCmd(ytMuted ? 'unMute' : 'mute'); ytMuted = !ytMuted; ytSoundShow(); }
+  function ytVolumeStep(d) {
+    if (ytMuted) { if (d < 0) return; ytCmd('unMute'); ytMuted = false; }
+    ytVolume = Math.max(0, Math.min(100, (ytVolume == null ? 100 : ytVolume) + d));
+    ytCmd('setVolume', [ytVolume]);
+    ytSoundShow();
+  }
+  $('ytMuteBtn').addEventListener('click', ytMuteToggle);
+  function toggleFull() {
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    if ($('playerWrap').style.display !== 'block') return;
+    $('ytBox').requestFullscreen().catch(function (e) { setStatus('全画面にできませんでした: ' + e.message); });
+  }
   var YT_RATES = [0.25, 0.5, 1, 1.5, 2], ytRateNow = 1;
   function ytRateShow(r) {
     ytRateNow = r;
@@ -438,6 +453,9 @@
       e.preventDefault(); ytRateSet(YT_RATES[Math.max(0, Math.min(YT_RATES.length - 1, i + (faster ? 1 : -1)))]);
       return;
     }
+    if (e.code === 'KeyM' || e.key === 'm') { e.preventDefault(); if (!e.repeat) ytMuteToggle(); return; }
+    if (e.code === 'KeyF' || e.key === 'f') { e.preventDefault(); if (!e.repeat) toggleFull(); return; }
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); ytVolumeStep(e.key === 'ArrowUp' ? 5 : -5); return; }
     if (e.key === ' ' || e.key === 'k') a = 'toggle';
     else if (e.key === 'ArrowLeft') a = 'seek:-5';
     else if (e.key === 'ArrowRight') a = 'seek:5';
@@ -453,7 +471,7 @@
   // make the video as large as the window allows (everything under it stays on screen)
   function fitPlayer() {
     var wrap = $('playerWrap'), main = wrap.parentNode;
-    if (wrap.style.display !== 'block') return;
+    if (wrap.style.display !== 'block' || document.fullscreenElement) return;
     var rest = wrap.offsetHeight - $('ytBox').offsetHeight + $('readout').offsetHeight + 8;
     var top = main.getBoundingClientRect().top + window.scrollY;
     var maxH = window.innerHeight - top - rest - 10;

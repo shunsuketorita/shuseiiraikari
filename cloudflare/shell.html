@@ -29,7 +29,6 @@
   #startForm label { display: block; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; color: var(--text-dim); }
   #startForm input { display: block; width: 100%; margin-top: 5px; padding: 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font: 400 14px var(--sans); }
   #startForm input:focus { outline: none; border-color: var(--primary); }
-  #startForm small { display: block; margin-top: 4px; font-weight: 400; color: var(--text-faint); }
   #startError { min-height: 1.4em; margin: 0 0 8px; font-size: 12.5px; color: var(--danger); }
   #startButtons { display: flex; gap: 10px; align-items: center; }
   #startGo { flex: 1 1 auto; padding: 11px; border: 0; border-radius: 10px; background: var(--primary); color: var(--primary-text); font: 700 14px var(--sans); cursor: pointer; }
@@ -59,14 +58,12 @@
     <h2>はじめに</h2>
     <label>書き込み先のスプレッドシート
       <input id="startSheet" type="text" placeholder="スプレッドシートのURL">
-      <small>一度入れると、次回からも入ったままになります</small>
     </label>
     <label>プレイバイプレイ(Yahoo!スポーツの試合URLか試合ID)
       <input id="startGame" type="text" placeholder="例: https://sports.yahoo.co.jp/basket/bleague/one/game/507199/text">
     </label>
     <label>YouTubeの映像
       <input id="startVideo" type="text" placeholder="例: https://www.youtube.com/watch?v=...">
-      <small>「始める」の後に確認が出たら「このタブ」を許可してください</small>
     </label>
     <p id="startError"></p>
     <div id="startButtons">

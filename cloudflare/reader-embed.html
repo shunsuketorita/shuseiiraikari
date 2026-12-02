@@ -20,12 +20,12 @@
   #ytCtl #captureThisTab, #ytCtl #stopCapture { margin-right: 6px; }
   #ytCtl #cfUrlBtn { margin-right: 10px; }
   #cfBar label { display: none; }
-  #cfEmpty { aspect-ratio: 16 / 9; max-height: calc(100vh - 220px); width: 100%; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; border: 1px dashed var(--border); border-radius: 12px; background: var(--panel); color: var(--text-dim); font-size: 13.5px; line-height: 1.9; margin-bottom: 8px; }
+  #cfEmpty { aspect-ratio: 16 / 9; max-height: calc(100vh - 220px); width: 100%; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--border); border-radius: 12px; background: var(--panel); color: var(--text-faint); font-size: 13.5px; margin-bottom: 8px; }
   body:has(#playerWrap[style*="display: block"]) #cfEmpty { display: none; }
   body:not(:has(#playerWrap[style*="display: block"])) #readout { max-width: none; }
 
   #playerWrap { background: var(--bg); }
-  #ytCtl .hint, #readout .lab, details.fold > summary { color: var(--text-faint); }
+  #readout .lab, details.fold > summary { color: var(--text-faint); }
   #ytSeekRow { color: var(--text-dim); font-family: var(--mono); }
   #readout, #ocSide, .panel, pre { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; color: var(--text); }
   #readout .val, .oc-p b, .big { font-family: var(--mono); }
@@ -82,7 +82,7 @@
     function syncClose() { close.style.display = videoOpen() ? '' : 'none'; }
     var empty = document.createElement('div');
     empty.id = 'cfEmpty';
-    empty.innerHTML = '<div>上の欄にYouTubeのURLを貼って「動画を開く」を押してください。<br>確認が出たら「このタブ」を許可すると、右のプレー一覧が映像に追従します。</div>';
+    empty.textContent = '映像はまだありません';
     main.before(bar, empty);
     syncClose();
     if (videoOpen()) showBar(false); // the address from last time was opened by itself

@@ -16,10 +16,8 @@
   /* a loaded game: its address and the explanations are folded away */
   #cfGame { display: none; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 0; font-size: 13.5px; font-weight: 700; }
   #gameLoadPanel.cf-loaded #cfGame { display: flex; }
-  #gameLoadPanel.cf-loaded > .section-sub,
   #gameLoadPanel.cf-loaded > .row:has(> #gameLoadInput),
-  #gameLoadPanel.cf-loaded > .row:has(> #gameLoadBtn),
-  #gameLoadPanel.cf-loaded #followBody > .section-sub:first-child { display: none !important; } /* (the button row sets display inline) */
+  #gameLoadPanel.cf-loaded > .row:has(> #gameLoadBtn) { display: none !important; } /* (the button row sets display inline) */
 </style>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
@@ -66,7 +64,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // show the generated rows as soon as they are made
   new MutationObserver(function () { if (document.body.classList.contains('cf-pop-open')) sheet.scrollTop = sheet.scrollHeight; }).observe($('outputText'), { childList: true });
 
-  var manual = make('button', 'cfManual', '手入力で修正を作る(挿入・貼り付けなど)');
+  var manual = make('button', 'cfManual', '手入力で修正を作る');
   manual.addEventListener('click', function () { chosen = ''; open(''); });
   gamePanel.before(manual);
 
