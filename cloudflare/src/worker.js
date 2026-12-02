@@ -49,7 +49,7 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname !== '/api/game') return env.ASSETS.fetch(request);
-    // for this page only, not a public relay to Yahoo
+    // keeps other websites from using this through their visitors' browsers (someone with the URL can still call it directly)
     const site = request.headers.get('Sec-Fetch-Site');
     if (request.method !== 'GET' || (site && site !== 'same-origin')) return Response.json({ error: 'forbidden' }, { status: 403 });
     try {

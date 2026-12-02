@@ -1,5 +1,7 @@
 # Cloudflare版(試験中)
 
+公開先: https://shuseiiraikari.shunsuke5454.workers.dev
+
 本体と映像読み取りを、1つの画面にまとめた版です。GitHub Pages版・Apps Script版はそのまま残っています。
 
 画面は、`build.mjs` が元のファイル(`../index.html`、`../follow-reader.html`、`../apps-script/Code.gs`)から組み立てます。直すのは元のファイルだけです。
