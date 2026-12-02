@@ -22,7 +22,6 @@
   #cfBar label { display: none; }
   #cfEmpty { aspect-ratio: 16 / 9; max-height: calc(100vh - 220px); width: 100%; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--border); border-radius: 12px; background: var(--panel); color: var(--text-faint); font-size: 13.5px; margin-bottom: 8px; }
   body:has(#playerWrap[style*="display: block"]) #cfEmpty { display: none; }
-  body:not(:has(#playerWrap[style*="display: block"])) #readout { max-width: none; }
 
   #playerWrap { background: var(--bg); }
   #readout .lab, details.fold > summary { color: var(--text-faint); }
@@ -46,10 +45,11 @@
   .oc-p b { font-family: var(--mono); }
   .oc-was { color: var(--danger); }
   .oc-badge { background: var(--success); }
-  /* with the lineup underneath: period, clock and score stacked on the left, the players take the rest */
-  #readout:has(#oncourt:not([style*="display: none"])) { display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-rows: repeat(3, auto); gap: 0 16px; align-content: center; align-items: center; padding: 6px 8px 6px 12px; max-width: none !important; }
-  #readout:has(#oncourt:not([style*="display: none"])) .ro { grid-column: 1; justify-content: space-between; }
-  #readout:has(#oncourt:not([style*="display: none"])) #oncourt { grid-column: 2; grid-row: 1 / span 3; }
+  /* period, clock and score are told above the play list, so under the video there is only the lineup
+     (and nothing at all while the lineup is unknown or stands beside the video) */
+  #readout .ro { display: none; }
+  #readout { max-width: none !important; padding: 6px 8px; }
+  #readout:not(:has(#oncourt:not([style*="display: none"]):not(:empty))) { display: none; }
   /* messages go under the box, so that it keeps its height */
   #status { font-size: 12px; margin-top: 4px; }
   #status:empty { display: none; }
