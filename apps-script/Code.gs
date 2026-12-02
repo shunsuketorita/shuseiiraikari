@@ -1,4 +1,18 @@
+// The Cloudflare version cannot write to the sheet itself: it opens this web app with ?bridge=..., which appends the rows with the
+// signed-in person's own permission. Only that page's messages are accepted (see bridge.html).
+var WRITE_BRIDGE_ORIGIN_ = 'https://shuseiiraikari.shunsuke5454.workers.dev';
+
+function bridgePage_(nonce) {
+  var template = HtmlService.createTemplateFromFile('bridge');
+  template.nonce = /^[A-Za-z0-9]{16,64}$/.test(nonce) ? nonce : '';
+  template.origin = WRITE_BRIDGE_ORIGIN_;
+  return template.evaluate()
+    .setTitle('スプレッドシートに書き込み')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
 function doGet(e) {
+  if (e && e.parameter && e.parameter.bridge) return bridgePage_(e.parameter.bridge);
   return HtmlService.createHtmlOutputFromFile('index')
     .setTitle('修正依頼テンプレ作成')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')

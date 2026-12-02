@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin: 0; padding: 24px 18px; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; font-size: 14px; line-height: 1.7; color: #1a1d23; background: #f5f6f8; }
+  #msg { font-weight: 700; }
+  #sub { color: #5b6470; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<p id="msg">本体のページを待っています…</p>
+<p id="sub"></p>
+<script>
+// Opened by the Cloudflare version to write rows to the sheet. It says "ready" to the page that opened it, takes one set of rows
+// from that page only, writes them, and reports back. The opener then closes this window.
+(function () {
+  var NONCE = '<?= nonce ?>', ORIGIN = '<?= origin ?>';
+  var opener = window.top.opener, taken = false, timer = null;
+  function say(text, sub) { document.getElementById('msg').textContent = text; document.getElementById('sub').textContent = sub || ''; }
+  if (!opener || !NONCE) { say('この画面は、本体の「スプレッドシートに書き込む」ボタンから開いてください。'); return; }
+  function reply(m) { m.nonce = NONCE; opener.postMessage(m, ORIGIN); }
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (taken || e.origin !== ORIGIN || e.source !== opener || !d || d.type !== 'fls-write' || d.nonce !== NONCE) return;
+    taken = true;
+    clearInterval(timer);
+    say('スプレッドシートに書き込んでいます…');
+    google.script.run
+      .withSuccessHandler(function (result) {
+        say(result.count + '行書き込みました。', 'この画面は閉じて大丈夫です。');
+        reply({ type: 'fls-write-done', ok: true, result: result });
+      })
+      .withFailureHandler(function (err) {
+        var text = (err && err.message) || '書き込みに失敗しました。';
+        say(text);
+        reply({ type: 'fls-write-done', ok: false, error: text });
+      })
+      .appendRowsToSheet(String(d.tsv || ''), d.meta || {}, String(d.sheetUrl || ''));
+  });
+  function ready() { reply({ type: 'fls-write-ready' }); }
+  timer = setInterval(ready, 400);
+  ready();
+})();
+</script>
+</body>
+</html>

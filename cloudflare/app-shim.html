@@ -1,16 +1,52 @@
 <style>
   /* the page's shared header carries the title and the colour switch; the video column is always there */
   .hero > div:first-child, #themeToggle, #lastEditedLabel, #followToggle, #followOpenReader { display: none !important; }
-  /* writing to the sheet is not available in the Cloudflare trial yet */
-  #sheetWriteBtn, #headerSheetUrlWrap { display: none !important; }
+  #headerSheetUrlWrap { justify-content: flex-end; }
   body { padding-top: 12px; }
   .hero { justify-content: flex-end; margin-bottom: 8px; }
   /* the form column is narrow: one column, in the order the work goes (the result next to the generate button) */
   @media (max-width: 760px) { .grid { grid-template-columns: minmax(0, 1fr); } #resultColumn { order: 0; } }
 </style>
 <script>
-// Stands in for Apps Script's google.script.run so the app code runs unchanged: game loading goes to the Worker.
+// Stands in for Apps Script's google.script.run so the app code runs unchanged: game loading goes to the Worker,
+// writing to the sheet goes through a small window of the Apps Script web app (apps-script/bridge.html).
 (function () {
+  var WRITE_URL = 'https://script.google.com/macros/s/AKfycbwdDcfWmUMUhvt794qcsQlcs8s_xPq7jUWG-rJ09gVzPwJWgIkTq3hLguNWtKjkB0hEog/exec';
+  var WRITE_ORIGIN = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+
+  // opens that window (must be called straight from the click, or the browser blocks it), hands it the rows, reports the outcome
+  function writeRows(tsv, meta, sheetUrl, ok, failed) {
+    var nonce = Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(16)), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    var popup = window.open(WRITE_URL + '?bridge=' + nonce, 'fls-write', 'popup,width=460,height=320');
+    if (!popup) { setTimeout(function () { failed(new Error('書き込み画面を開けませんでした。ポップアップのブロックを解除してください。')); }, 0); return; }
+    var sent = false, done = false, started = Date.now(), sentAt = 0, closedSeen = 0;
+    function finish(error, result) {
+      if (done) return;
+      done = true;
+      clearInterval(watch);
+      window.removeEventListener('message', onMessage);
+      if (error) failed(new Error(error)); else { popup.close(); if (ok) ok(result); }
+    }
+    function onMessage(e) {
+      var d = e.data;
+      if (!d || d.nonce !== nonce || !WRITE_ORIGIN.test(e.origin)) return;
+      if (d.type === 'fls-write-ready' && !sent) {
+        sent = true; sentAt = Date.now();
+        e.source.postMessage({ type: 'fls-write', nonce: nonce, tsv: tsv, meta: meta, sheetUrl: sheetUrl }, e.origin);
+      }
+      if (d.type === 'fls-write-done') finish(d.ok ? null : d.error, d.result);
+    }
+    window.addEventListener('message', onMessage);
+    // once the rows are handed over we cannot know whether they landed unless the window says so: ask to look before retrying
+    var unsure = '書き込めたか確認できませんでした。二重にならないよう、シートを確認してからやり直してください。';
+    var watch = setInterval(function () {
+      closedSeen = popup.closed ? closedSeen + 1 : 0;
+      if (closedSeen >= 4) finish(sent ? unsure : '書き込み画面が閉じられたため、書き込んでいません。');
+      else if (sent && Date.now() - sentAt > 60000) finish(unsure);
+      else if (!sent && Date.now() - started > 90000) finish('書き込み画面と接続できませんでした。開いた画面の表示(ログインや許可の確認)を確認してください。');
+    }, 500);
+  }
+
   function runner(ok, fail) {
     var failed = function (err) { if (fail) fail(err); };
     return {
@@ -22,7 +58,7 @@
         }).then(function (j) { if (ok) ok(j); }, failed);
       },
       logGenerate: function () {}, // the page's own analytics tag counts this here
-      appendRowsToSheet: function () { failed(new Error('Cloudflare試験版では、まだシートに書き込めません。')); }
+      appendRowsToSheet: function (tsv, meta, sheetUrl) { writeRows(tsv, meta, sheetUrl, ok, failed); }
     };
   }
   window.google = { script: { run: runner() } };

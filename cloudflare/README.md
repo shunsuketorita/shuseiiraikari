@@ -9,4 +9,4 @@
 - 手元で動かす: このフォルダで `npx wrangler@4.152.0 dev --port 8791`
 - 公開する: このフォルダで `npx wrangler@4.152.0 deploy`(初回は先に `npx wrangler@4.152.0 login`)
 
-未対応: スプレッドシートへの直接書き込み(コピーして貼り付けてください)。
+スプレッドシートへの書き込み: 「スプレッドシートに書き込む」を押すと、Apps Script版を小さな画面で開き、開いた人のGoogle権限で追記します(`apps-script/bridge.html`)。

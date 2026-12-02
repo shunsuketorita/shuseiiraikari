@@ -13,6 +13,10 @@
    - アクセスできるユーザー: 用途に応じて選択(チーム内だけなら「全員(Google アカウントが必要)」など)
 6. 「デプロイ」を押し、表示されたウェブアプリのURLにアクセスして動作確認する。
 
+## Cloudflare版からの書き込み
+
+Cloudflare版の「スプレッドシートに書き込む」は、この Web App を `?bridge=...` 付きで小さな画面として開き、[bridge.html](bridge.html) が開いた人の権限で追記します。受け付けるのは `Code.gs` の `WRITE_BRIDGE_ORIGIN_` のページから送られた内容だけです。Cloudflare版の公開先を変えるときは、ここと `cloudflare/app-shim.html` の `WRITE_URL` を合わせてください。
+
 ## 注意点
 
 - このコピーは `index.html` と**完全に独立**しています。今後 `index.html` 側に機能追加・バグ修正をしても、このフォルダには自動反映されません。Apps Script 側にも同じ変更を入れたい場合は、その都度この `apps-script/index.html` を更新・再デプロイしてください。
