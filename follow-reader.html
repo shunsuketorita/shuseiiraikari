@@ -33,7 +33,7 @@
   #ytFrame { width: 100%; aspect-ratio: 16 / 11; border: 0; border-radius: 8px; background: #000; display: block; }
   #ytShield { position: absolute; inset: 0; cursor: pointer; }
   #ytBox:fullscreen { background: #000; display: flex; align-items: center; justify-content: center; }
-  #ytBox:fullscreen #ytFrame { width: min(100vw, calc(100vh * 16 / 11)); border-radius: 0; }
+  #ytBox:fullscreen #ytFrame { width: min(100vw, calc(100vh * 16 / 11)); aspect-ratio: 16 / 11 !important; border-radius: 0; }
   #ytCtl { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; }
   #ytRates { display: inline-flex; gap: 2px; margin-left: 4px; }
   #ytCtl button, #ytCtl select { padding: 4px 8px; font-size: 12px; }
@@ -66,7 +66,7 @@
 </style>
 </head>
 <body>
-<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-02(字幕を切る)</span></h1>
+<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-02(幅の調整)</span></h1>
 
 <div class="folds">
 <details class="fold">
@@ -196,6 +196,19 @@
     d._aspect = EMBED_ASPECT;
     return d;
   }
+  // Regions are stored for the frame shape in regions._aspect. The embedded frame can be anything from 16:11 to 16:9
+  // (the picture keeps the full width, only the bands above and below change): move them to the shape being captured now.
+  function followsShape() {
+    var w = srcW(), h = srcH();
+    return !!(cropTab && regions._aspect && regions._aspect < 1.8 && w && h && w / h < 1.8);
+  }
+  function picBox(aspect) { var h = Math.min(1, aspect * 9 / 16); return { top: (1 - h) / 2, h: h }; }
+  function regionOf(name) {
+    var r = regions[name];
+    if (!r || !followsShape()) return r;
+    var from = picBox(regions._aspect), to = picBox(srcW() / srcH());
+    return { x: r.x, y: to.top + (r.y - from.top) / from.h * to.h, w: r.w, h: r.h / from.h * to.h };
+  }
   var NAMES = ['period', 'clock', 'score'];
   var COLORS = { period: '#f08c00', clock: '#ff4d4f', score: '#2f9e44' };
   var LABELS = { period: 'ピリオド', clock: '時計', score: 'スコア' };
@@ -225,7 +238,7 @@
     if (view.width !== w || view.height !== h) { view.width = w; view.height = h; }
     vctx.drawImage(source.el, 0, 0, w, h);
     NAMES.forEach(function (name) {
-      var r = regions[name];
+      var r = regionOf(name);
       if (!r) return;
       vctx.lineWidth = Math.max(2, w / 600);
       vctx.strokeStyle = COLORS[name];
@@ -263,6 +276,7 @@
     var x = Math.min(d.x0, d.x1), y = Math.min(d.y0, d.y1);
     var w = Math.abs(d.x1 - d.x0), h = Math.abs(d.y1 - d.y0);
     if (w > 6 && h > 6) {
+      if (followsShape()) NAMES.forEach(function (n) { var moved = regionOf(n); if (moved) regions[n] = moved; });
       regions[activeRegion()] = { x: x / view.width, y: y / view.height, w: w / view.width, h: h / view.height };
       regions._aspect = view.width / view.height;
       usingDefaults = false;
@@ -482,9 +496,13 @@
     var rest = wrap.offsetHeight - $('ytBox').offsetHeight + $('readout').offsetHeight + 8;
     var top = main.getBoundingClientRect().top + window.scrollY;
     var maxH = window.innerHeight - top - rest - 10;
-    var w = Math.max(320, Math.min(main.clientWidth, Math.floor(maxH * 16 / 11)));
-    if (Math.abs(w - wrap.offsetWidth) > 6 || wrap.style.maxWidth === '') {
+    // data-wide: the person set the width of the video column by hand, so the picture takes it, giving up the bands as far as needed
+    var wide = document.documentElement.hasAttribute('data-wide'), frame = $('ytFrame');
+    var w = Math.max(320, Math.min(main.clientWidth, Math.floor(maxH * 16 / (wide ? 9 : 11))));
+    var fh = wide ? Math.max(Math.ceil(w * 9 / 16), Math.min(Math.floor(w * 11 / 16), Math.floor(maxH))) : 0;
+    if (Math.abs(w - wrap.offsetWidth) > 6 || wrap.style.maxWidth === '' || !!frame.style.aspectRatio !== wide || (wide && Math.abs(fh - frame.offsetHeight) > 6)) {
       wrap.style.maxWidth = w + 'px'; $('readout').style.maxWidth = w + 'px';
+      frame.style.aspectRatio = wide ? w + ' / ' + fh : '';
     }
   }
   window.addEventListener('resize', fitPlayer);
@@ -538,7 +556,7 @@
   }
   var OCR_PAD = 14;
   function preprocess(name, scaleOverride) {
-    var r = regions[name];
+    var r = regionOf(name);
     if (!r || !source) return null;
     var w = srcW(), h = srcH();
     var sx = r.x * w, sy = r.y * h, sw = r.w * w, sh = r.h * h;
@@ -675,7 +693,7 @@
         return '動画が画面の外にはみ出しています。ウィンドウを大きくするか、ページの一番上に戻してください。';
       }
     }
-    if (regions._aspect && Math.abs(w / h - regions._aspect) / regions._aspect > 0.03) {
+    if (!followsShape() && regions._aspect && Math.abs(w / h - regions._aspect) / regions._aspect > 0.03) {
       return '映像のサイズが、範囲を決めたときと違います(16:9以外)。「範囲・読み取りの調整」の「初期の範囲に戻す」を押すか、動画が全部見える状態で囲み直してください。';
     }
     return null;
@@ -1012,7 +1030,7 @@
   // read at the chosen magnification; if the engine is unsure, look again at other magnifications and let the readings vote
   async function readBest(name) {
     if (name !== 'period') { var direct = readDigits(name); if (direct) return direct; }
-    var r = regions[name], base = r && source ? baseScale(r.h * srcH()) : 4;
+    var r = regionOf(name), base = r && source ? baseScale(r.h * srcH()) : 4;
     var scales = [base, base * 0.7, base * 1.35].map(function (v) { return Math.round(v * 100) / 100; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
     var cands = [], first = null;
     for (var i = 0; i < scales.length; i++) {
@@ -1037,7 +1055,7 @@
   var sigCanvas = document.createElement('canvas'), sigCtx = null, sigs = {};
   sigCanvas.width = 32; sigCanvas.height = 16;
   function regionSig(name) {
-    var r = regions[name];
+    var r = regionOf(name);
     if (!r || !source) return null;
     var w = srcW(), h = srcH();
     if (!sigCtx) sigCtx = sigCanvas.getContext('2d', { willReadFrequently: true });
