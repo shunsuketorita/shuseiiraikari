@@ -66,7 +66,7 @@
 </style>
 </head>
 <body>
-<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-03(チームの色)</span></h1>
+<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-03(映像移動の予測)</span></h1>
 
 <div class="folds">
 <details class="fold">
@@ -375,7 +375,7 @@
     if (!start && savedPos && savedPos.id === id && savedPos.t > 5) start = Math.max(0, Math.floor(savedPos.t) - 2);
     lsSet(URL_KEY, url);
     if (id !== curVid) teamColourReset();
-    ytTime = start || 0; ytDur = 0; obs = []; cancelSeek(); curVid = id;
+    ytTime = start || 0; ytDur = 0; anchorsReset(); cancelSeek(); curVid = id;
     $('ytFrame').src = 'https://www.youtube.com/embed/' + id + '?rel=0&playsinline=1' + (start ? '&start=' + start : '') + '&controls=0&fs=0&iv_load_policy=3&modestbranding=1&enablejsapi=1&disablekb=1&origin=' + encodeURIComponent(location.origin);
     $('playerWrap').style.display = 'block';
     $('captureThisTab').disabled = false;
@@ -711,37 +711,130 @@
   }
 
   // ---- seek the video to a given game time (asked by the app when a play row is clicked) ----
-  var seekJob = null, obs = [];
+  // anchors: video positions whose game time has been read, sorted by video position. The game clock never runs faster than
+  // the video, so a target is predicted from the nearest known positions and every new reading narrows the range.
+  var seekJob = null, anchors = [], anchorDoubt = null;
+  var SEEK_LAG = 1.5; // the frame that gets read is this long after the jump (seconds of playback)
+  var SEEK_PROBES = [15, -15, 35, -35, 60, -60, 100, -100, 160, -160, 240, -240, 360, -360, 500, -500, 700, -700, 950, -950, 1300, -1300];
   function elapsedOf(q, sec) {
     if (q === 'OT') return sec <= 300 ? 2400 + (300 - sec) : null;
     if (typeof q !== 'number' || q < 1 || q > 4 || sec > 600) return null;
     return (q - 1) * 600 + (600 - sec);
   }
+  // the same, but telling the end of a quarter (0:00) from the start of the next (10:00): a break lies between them
+  function gameAt(q, sec) {
+    var e = elapsedOf(q, sec);
+    if (e == null) return null;
+    return sec === (q === 'OT' ? 300 : 600) ? e + 0.01 : sec === 0 ? e - 0.01 : e;
+  }
+  function quarterOf(e) { return Math.floor(e / 600); }
   function labelOf(e) {
+    e = Math.round(e);
     var q = e >= 2400 ? 'OT' : Math.floor(e / 600) + 1, rem = e >= 2400 ? 300 - (e - 2400) : 600 - (e % 600);
     return (q === 'OT' ? 'OT' : q + 'Q') + ' ' + Math.floor(rem / 60) + ':' + String(Math.max(0, rem % 60)).padStart(2, '0');
+  }
+  function anchorsReset() { anchors = []; anchorDoubt = null; }
+  function anchorsFit(a, b) { // can both be true of the same video?
+    var dv = b.t - a.t, de = b.e - a.e;
+    if (dv < 0) { dv = -dv; de = -de; }
+    return de >= -3 && de <= dv + 4;
+  }
+  // false: held back because it contradicts what is known (one misread must not become a landmark). A second reading right
+  // after it that agrees wins, and the old ones that disagree are dropped.
+  function anchorAdd(t, e) {
+    var p = { t: t, e: e }, add = [p];
+    if (!anchors.every(function (a) { return anchorsFit(a, p); })) {
+      var d = anchorDoubt;
+      if (!(d && Math.abs(p.t - d.t) >= 0.5 && Math.abs(p.t - d.t) <= 15 && anchorsFit(d, p))) { anchorDoubt = p; return false; }
+      anchors = anchors.filter(function (a) { return anchorsFit(a, p) && anchorsFit(a, d); });
+      add.push(d);
+    }
+    anchorDoubt = null;
+    add.forEach(function (n) {
+      var lo = 0, hi = anchors.length;
+      while (lo < hi) { var m = (lo + hi) >> 1; if (anchors[m].t < n.t) lo = m + 1; else hi = m; }
+      if ((anchors[lo] && anchors[lo].t - n.t < 1) || (anchors[lo - 1] && n.t - anchors[lo - 1].t < 1)) return; // already known here
+      anchors.splice(lo, 0, n);
+    });
+    if (anchors.length > 8000) anchors = anchors.filter(function (a, i) { return i % 2 === 0; });
+    return true;
+  }
+  function playRate() { // video seconds per game second as seen in this video, stoppages included
+    var got = [], j = 0;
+    anchors.forEach(function (a) {
+      while (j < anchors.length && (anchors[j].t <= a.t || anchors[j].e < a.e + 90)) j++;
+      var b = anchors[j];
+      if (b && quarterOf(a.e) === quarterOf(b.e - 1) && b.t - a.t <= (b.e - a.e) * 5) got.push((b.t - a.t) / (b.e - a.e));
+    });
+    got.sort(function (x, y) { return x - y; });
+    return got.length ? Math.max(1.2, Math.min(3.5, got[got.length >> 1])) : 2.1;
+  }
+  // video seconds from tip-off in a typical game: playing time stretched by the stoppages, plus the breaks between quarters
+  function typicalVideo(e, rate) { return e * rate + (e > 600 ? 130 : 0) + (e > 1200 ? 900 : 0) + (e > 1800 ? 130 : 0) + (e > 2400 ? 150 : 0); }
+  // where game time g should be: a position already seen, or between / beyond the closest known ones on either side
+  function locate(g) {
+    var hit = null, lo = null, hi = null, t = null;
+    anchors.forEach(function (a) {
+      var other = quarterOf(a.e) !== quarterOf(g);
+      if (a.e < g - 3 || (other && a.e < g)) { if (!lo || a.t > lo.t) lo = a; }
+      else if (a.e > g + 2 || other) { if (!hi || a.t < hi.t) hi = a; }
+      else if (!hit || Math.abs(a.e - g) < Math.abs(hit.e - g)) hit = a;
+    });
+    if (hit) t = hit.t + (g - hit.e);
+    else if (lo || hi) {
+      var rate = playRate(), v = function (e) { return typicalVideo(e, rate); };
+      if (lo && hi) t = lo.t + (hi.t - lo.t) * (v(g) - v(lo.e)) / (v(hi.e) - v(lo.e));
+      else t = lo ? lo.t + v(g) - v(lo.e) : hi.t - (v(hi.e) - v(g));
+      if (lo) t = Math.max(t, lo.t + (g - lo.e));
+      if (hi) t = Math.min(t, hi.t - (hi.e - g));
+    }
+    return { t: t, hit: hit, lo: lo, hi: hi };
   }
   function stateLabel() { return ytApiState === 1 ? '再生中' : ytApiState === 2 ? '一時停止' : ytApiState === 3 ? '読み込み中' : '未再生'; }
   function toApp(obj) { var a = appWindow(); if (a) a.postMessage(obj, '*'); }
   function seekSay(text, done) { setStatus(text); toApp({ type: 'fls-seek-status', text: text, done: !!done }); }
   function cancelSeek() { if (seekJob) { seekJob = null; seekSay('', true); } }
+  function inVideo(t) { return Math.max(0, ytDur ? Math.min(ytDur - 2, t) : t); }
   function seekTo(t) {
-    t = Math.max(0, ytDur ? Math.min(ytDur - 2, t) : t);
+    t = inVideo(t);
     ytTime = t; ytCmd('seekTo', [t, true]); ytShowTime();
     if (seekJob) seekJob.seekAt = Date.now();
   }
+  function seekEnd(text) { seekJob = null; seekSay(text, true); }
   function startSeek(q, sec) {
-    var e = elapsedOf(q, sec);
+    var e = gameAt(q, sec);
     if (e == null) { seekSay('その時間(' + q + ' ' + sec + '秒)には移動できません', true); return; }
     if (!$('ytFrame').src || !ytDur) { seekSay('動画が埋め込まれていません。読み取りウィンドウで動画を埋め込んでください。', true); return; }
     if (!source || !cropTab) { seekSay('映像の読み取りが始まっていません。先に「このタブの動画部分を読み取り対象にする」を押してください。', true); return; }
-    seekJob = { e: e, lead: Math.min(3, e >= 2400 ? e - 2400 : e % 600), iter: 0, fails: 0, okCount: 0, lastD: 0, seekAt: 0 };
+    var lead = Math.min(3, (q === 'OT' ? 300 : 600) - sec); // land a little before it (not before the quarter starts)
+    seekJob = { e: e, lead: lead, goal: e - lead, aim: null, iter: 0, fails: 0, refused: 0, probe: 0, blind: 0, okE: null, side: null, same: 0, prevE: null, prevOff: 0, step: 0, seekAt: 0 };
+    anchorDoubt = null;
     ytCmd('mute'); ytCmd('playVideo'); ytState = 1; // muted autoplay is always allowed; a paused player hides the scoreboard behind "more videos"
-    var best = null;
-    obs.forEach(function (o) { if (!best || Math.abs(o.e - e) < Math.abs(best.e - e)) best = o; });
     seekSay('映像を探しています… 目標 ' + labelOf(e));
-    if (best && Math.abs(best.e - e) > 6) seekTo(best.t + (e - seekJob.lead - best.e));
-    else seekJob.seekAt = Date.now() - 1500; // read where we are first
+    var at = locate(seekJob.goal);
+    seekJob.aim = at.t == null ? null : inVideo(at.t);
+    if (at.t != null) seekTo(at.t - SEEK_LAG);
+    else seekJob.seekAt = Date.now() - 1500; // nothing known yet: read where we are first
+  }
+  // no scoreboard where we landed (time-out, replay, break): look around the predicted place, inside what is already known
+  function seekAround(job) {
+    job.okE = null;
+    if (job.aim == null) { // never saw the scoreboard: guess by proportion, then sweep the whole video
+      var k = ++job.blind;
+      if (k > 20) { seekEnd('目標の場面を見つけられませんでした(スコアボードが読めない場面が続きました)'); return; }
+      seekTo(k === 1 ? ytDur * (0.1 + 0.8 * job.e / 2400) : ytDur * ((k - 1) % 10) / 10 + ytDur * 0.03 * Math.ceil(k / 10));
+      return;
+    }
+    var at = locate(job.goal);
+    while (job.probe < SEEK_PROBES.length) {
+      var t = job.aim + SEEK_PROBES[job.probe++];
+      if (t !== inVideo(t) || (at.lo && t <= at.lo.t + 1) || (at.hi && t >= at.hi.t - 1)) continue;
+      seekSay('スコアボードが読めません。近くを探しています… 目標 ' + labelOf(job.e));
+      seekTo(t);
+      return;
+    }
+    seekTo(job.aim);
+    seekEnd('予測した位置に移動しました(スコアボードが読めず確認できません)');
   }
   function seekStep(raw, tickStart, tickYt) {
     var job = seekJob;
@@ -749,32 +842,47 @@
       ytCmd('mute'); ytCmd('playVideo'); job.nextPlayAt = Date.now() + 1500;
     }
     if (!job || tickStart < job.seekAt + 1200) return; // that frame is from before the last jump
-    var eNow = raw.period && raw.clock ? elapsedOf(raw.period.q, raw.clock.min * 60 + raw.clock.sec) : null;
+    if (ytApiState === 3 && Date.now() - job.seekAt < 8000) return; // still loading: the picture may be the old one
+    var eNow = raw.period && raw.clock ? gameAt(raw.period.q, raw.clock.min * 60 + raw.clock.sec) : null;
     if (eNow == null) {
-      if (++job.fails >= 2) { // no scoreboard here (break, replay, or not at the game yet): move on
-        job.fails = 0;
-        job.nudges = (job.nudges || 0) + 1;
-        seekSay('スコアボードが読めません(映像: ' + stateLabel() + ')。場所を変えて探しています… 目標 ' + labelOf(job.e));
-        if (job.lastD) seekTo(tickYt + Math.sign(job.lastD) * Math.min(900, 45 * Math.pow(2, job.nudges - 1))); // grow the step toward the target
-        else { // never saw the scoreboard: guess by proportion, then sweep the whole video
-          var k = job.blind = (job.blind || 0) + 1;
-          seekTo(k === 1 ? ytDur * (0.1 + 0.8 * job.e / 2400) : ytDur * ((k - 1) % 10) / 10 + ytDur * 0.03);
-        }
-        if (job.nudges > 25) { seekJob = null; seekSay('目標の場面を見つけられませんでした(スコアボードが読めない場面が続きました)', true); }
+      if (++job.fails >= 2) { job.fails = 0; seekAround(job); }
+      return;
+    }
+    job.fails = 0;
+    if (!anchorAdd(tickYt, eNow)) { // does not fit what is known: read once more before believing it
+      job.okE = null;
+      if (++job.refused >= 4) { job.refused = 0; seekAround(job); }
+      return;
+    }
+    job.refused = 0;
+    var g = job.goal, d = g - eNow;
+    var good = job.okE !== null ? eNow >= job.okE - 1 && eNow <= g + 5
+      : quarterOf(eNow) === quarterOf(g) && (job.lead ? eNow >= g - 3 && eNow <= g + 2 : Math.abs(d) <= 3);
+    if (good) { // two readings in a row
+      if (job.okE !== null) seekEnd('移動しました: ' + labelOf(eNow) + ' 付近' + (job.lead ? '(目標の約' + job.lead + '秒前)' : '') + (ytMuted ? ' ※音は切ってあります(「音」ボタンで戻せます)' : ''));
+      else job.okE = eNow;
+      return;
+    }
+    job.okE = null;
+    if (++job.iter > 25) { seekEnd('目標の場面に合わせきれませんでした(いま ' + labelOf(eNow) + ')'); return; }
+    var at = locate(g), t = at.t == null ? tickYt + d : at.t, side = d > 0 ? 'lo' : 'hi';
+    var still = side === job.side && eNow === job.prevE; // the clock stands still here (free throws, time-out)
+    job.same = side === job.side && Math.abs(d) > job.prevOff / 2 ? job.same + 1 : 0;
+    if (!at.hit) {
+      var mid = at.lo && at.hi ? (at.lo.t + at.hi.t) / 2 : null;
+      if (mid !== null && at.hi.t - at.lo.t <= 3) { seekTo(at.lo.t); seekEnd('移動しました: ' + labelOf(at.lo.e) + ' 付近(目標の場面は映像で飛んでいます)'); return; }
+      if (still) { // go further each time, but not past the middle of what is left
+        job.step = job.step ? job.step * 2 : 15;
+        if (side === 'hi') t = Math.min(t, mid === null ? tickYt - job.step : Math.max(mid, tickYt - job.step));
+        else t = Math.max(t, mid === null ? tickYt + job.step : Math.min(mid, tickYt + job.step));
+      } else {
+        job.step = 0;
+        if (mid !== null && job.same >= 2) { t = mid; job.same = 0; } // creeping up from one side: halve the range instead
       }
-      return;
     }
-    job.fails = 0; job.nudges = 0;
-    var d = (job.e - job.lead) - eNow;
-    job.lastD = d;
-    if (Math.abs(d) <= 3) {
-      if (++job.okCount >= 2) { seekJob = null; seekSay('移動しました: ' + labelOf(eNow) + ' 付近' + (job.lead ? '(目標の約' + job.lead + '秒前)' : '') + (ytMuted ? ' ※音は切ってあります(「音」ボタンで戻せます)' : ''), true); }
-      return;
-    }
-    job.okCount = 0;
-    if (++job.iter > 15) { seekJob = null; seekSay('目標の場面に合わせきれませんでした(いま ' + labelOf(eNow) + ')', true); return; }
+    job.side = side; job.prevE = eNow; job.prevOff = Math.abs(d); job.aim = inVideo(t); job.probe = 0;
     seekSay('映像を探しています… いま ' + labelOf(eNow) + ' → 目標 ' + labelOf(job.e) + '(' + job.iter + '回目・映像: ' + stateLabel() + ')');
-    seekTo(tickYt + d);
+    seekTo(t - SEEK_LAG);
   }
   // who is on the court per the play-by-play, sent by the app whenever the followed position changes.
   // Shown as a column beside the video when there is room, otherwise as two lines in the readout. A substitution is
@@ -1206,13 +1314,13 @@
       } else if (boardSeen) {
         boardMisses = 0;
         var stable = stabilize(readings);
-        if (stable.period && stable.clock) {
-          var eo = elapsedOf(stable.period.q, stable.clock.min * 60 + stable.clock.sec);
-          if (eo != null) { obs.push({ t: tickYt, e: eo }); if (obs.length > 400) obs.shift(); }
-        }
         NAMES.forEach(function (n) { $(LIVE_IDS[n]).textContent = liveText(n, stable[n]); });
         // the position is trustworthy only if the player did not jump while we were reading the frame
         var vtOk = cropTab && curVid && ytDur > 0 && !seekJob && Math.abs(ytTime - tickYt) <= (Date.now() - tickStart) / 1000 * 2.5 + 0.8;
+        if (vtOk && stable.period && stable.clock) { // remember where in the video this game time is, for click-to-seek
+          var eo = gameAt(stable.period.q, stable.clock.min * 60 + stable.clock.sec);
+          if (eo != null) anchorAdd(tickYt, eo);
+        }
         sendToApp(stable, vtOk ? tickYt : null, nRead === 3);
       } else {
         boardMisses++;
