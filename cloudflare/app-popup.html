@@ -68,6 +68,8 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   var $ = function (id) { return document.getElementById(id); };
+  // there are no buttons under the video any more, so a ticked box must not keep the keys to itself
+  document.addEventListener('change', function (e) { if (e.target.id === 'followAuto' || e.target.id === 'followSeek') e.target.blur(); });
   var gamePanel = $('gameLoadPanel'), results = $('gameLoadResults'), result = $('resultColumn');
   if (!gamePanel || !results || !result) return;
   function make(tag, id, text) { var el = document.createElement(tag); if (id) el.id = id; if (text) el.textContent = text; if (tag === 'button') { el.type = 'button'; el.className = 'theme-toggle'; } return el; }

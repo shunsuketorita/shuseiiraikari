@@ -16,9 +16,9 @@
   #cfBar button { padding: 8px 14px; font-size: 13px; }
   #captureThisTab:disabled, #stopCapture:disabled { display: none; }
   body:has(#stopCapture:not(:disabled)) #captureThisTab { display: none; }
-  /* once a video is open the address bar is closed; these controls under the video take its place */
-  #ytCtl #captureThisTab, #ytCtl #stopCapture { margin-right: 6px; }
-  #ytCtl #cfUrlBtn { margin-right: 10px; }
+  /* no buttons under the video: everything is on keys, and the speed is told in the page's header.
+     The row stays in the page (hidden) because the keys and the start pop-up work through its buttons */
+  #ytCtl { display: none; }
   #cfBar label { display: none; }
   #cfEmpty { aspect-ratio: 16 / 9; max-height: calc(100vh - 220px); width: 100%; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--border); border-radius: 12px; background: var(--panel); color: var(--text-faint); font-size: 13.5px; margin-bottom: 8px; }
   body:has(#playerWrap[style*="display: block"]) #cfEmpty { display: none; }
@@ -95,6 +95,8 @@
     main.before(bar, empty);
     syncClose();
     if (videoOpen()) showBar(false); // the address from last time was opened by itself
+    // after dragging the position bar the keys must go to the video again, not to the bar
+    $('ytSeek').addEventListener('change', function () { this.blur(); });
 
     // opening a video by hand also starts following: the same click is what lets the browser ask for the tab
     $('ytEmbed').addEventListener('click', function (e) {

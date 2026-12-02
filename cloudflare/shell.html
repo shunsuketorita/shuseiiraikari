@@ -14,7 +14,8 @@
   header { flex: 0 0 auto; display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--panel); }
   h1 { font-family: var(--mono); font-weight: 600; font-size: 17px; margin: 0; white-space: nowrap; }
   .wip { display: inline-block; vertical-align: middle; font-family: var(--sans); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--away) 22%, transparent); color: var(--away); border: 1px solid color-mix(in srgb, var(--away) 45%, transparent); }
-  #edited { margin-left: auto; font-size: 11px; color: var(--text-faint); white-space: nowrap; overflow: hidden; }
+  #rate { margin-left: auto; font: 700 14px var(--mono); color: var(--text); white-space: nowrap; }
+  #edited { font-size: 11px; color: var(--text-faint); white-space: nowrap; overflow: hidden; }
   #meta { display: flex; gap: 6px; }
   #meta[hidden] { display: none; }
   #meta input { width: 56px; padding: 5px 6px; text-align: center; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font: 12.5px var(--sans); }
@@ -54,6 +55,7 @@
 <body>
 <header>
   <h1>修正依頼テンプレ作成 <span class="wip">編集中</span></h1>
+  <span id="rate" title="再生速度"></span>
   <span id="edited"></span>
   <span id="meta" hidden><input id="mDate" type="text" aria-label="作業日" placeholder="作業日"><input id="mWorker" type="text" aria-label="作業者" placeholder="作業者"></span>
   <button id="links" type="button">リンクを入力</button>
@@ -87,6 +89,20 @@
 (function () {
   var appFrame = document.getElementById('app'), videoPane = document.getElementById('video'), reader = null;
   function appDoc() { try { return appFrame.contentDocument; } catch (e) { return null; } }
+
+  // the playback speed, read off the video column (its speed buttons are hidden, but still mark the current one)
+  function watchRate() {
+    var d = reader.contentDocument, rates = d && d.getElementById('ytRates'), wrap = d && d.getElementById('playerWrap');
+    if (!rates || !wrap) return;
+    function show() {
+      var on = rates.querySelector('.primary');
+      document.getElementById('rate').textContent = wrap.style.display === 'block' && on ? on.textContent : '';
+    }
+    var watch = new MutationObserver(show);
+    watch.observe(rates, { subtree: true, attributes: true, attributeFilter: ['class'] });
+    watch.observe(wrap, { attributes: true, attributeFilter: ['style'] });
+    show();
+  }
 
   // the app keeps the colour choice; the header and the video column follow it
   function syncTheme() {
@@ -230,6 +246,7 @@
       reader.src = url;
       reader.addEventListener('load', syncTheme);
       reader.addEventListener('load', applyWidth);
+      reader.addEventListener('load', watchRate);
       videoPane.appendChild(reader);
     }
     return reader.contentWindow;
