@@ -15,12 +15,26 @@
   h1 { font-family: var(--mono); font-weight: 600; font-size: 17px; margin: 0; white-space: nowrap; }
   .wip { display: inline-block; vertical-align: middle; font-family: var(--sans); font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--away) 22%, transparent); color: var(--away); border: 1px solid color-mix(in srgb, var(--away) 45%, transparent); }
   #edited { margin-left: auto; font-size: 11px; color: var(--text-faint); white-space: nowrap; overflow: hidden; }
-  #theme { border: 1px solid var(--border); background: var(--panel); color: var(--text-dim); border-radius: 10px; padding: 5px 12px; font-size: 12.5px; font-family: var(--sans); cursor: pointer; white-space: nowrap; }
-  #theme:hover { border-color: var(--text-faint); color: var(--text); }
+  #links, #theme { border: 1px solid var(--border); background: var(--panel); color: var(--text-dim); border-radius: 10px; padding: 5px 12px; font-size: 12.5px; font-family: var(--sans); cursor: pointer; white-space: nowrap; }
+  #links:hover, #theme:hover { border-color: var(--text-faint); color: var(--text); }
   main { flex: 1 1 0; min-height: 0; display: flex; }
   #video { flex: 1 1 0; min-width: 0; border-right: 1px solid var(--border); }
   #form { flex: 0 0 clamp(440px, 38%, 660px); min-width: 0; }
   iframe { border: 0; width: 100%; height: 100%; display: block; }
+  /* the links asked for before anything else */
+  #start { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.6); }
+  #start[hidden] { display: none; }
+  #startForm { width: min(560px, 100%); max-height: 100%; overflow-y: auto; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 20px 22px; box-shadow: 0 16px 50px rgba(0, 0, 0, 0.45); }
+  #startForm h2 { margin: 0 0 14px; font-size: 16px; }
+  #startForm label { display: block; margin-bottom: 14px; font-size: 12.5px; font-weight: 700; color: var(--text-dim); }
+  #startForm input { display: block; width: 100%; margin-top: 5px; padding: 10px; background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px; color: var(--text); font: 400 14px var(--sans); }
+  #startForm input:focus { outline: none; border-color: var(--primary); }
+  #startForm small { display: block; margin-top: 4px; font-weight: 400; color: var(--text-faint); }
+  #startError { min-height: 1.4em; margin: 0 0 8px; font-size: 12.5px; color: var(--danger); }
+  #startButtons { display: flex; gap: 10px; align-items: center; }
+  #startGo { flex: 1 1 auto; padding: 11px; border: 0; border-radius: 10px; background: var(--primary); color: var(--primary-text); font: 700 14px var(--sans); cursor: pointer; }
+  #startGo:disabled { opacity: .5; cursor: default; }
+  #startLater { padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); color: var(--text-dim); font: 13px var(--sans); cursor: pointer; }
   @media (max-width: 900px) {
     main { flex-direction: column; }
     #video { flex: 0 0 60%; border-right: 0; border-bottom: 1px solid var(--border); }
@@ -33,12 +47,34 @@
 <header>
   <h1>修正依頼テンプレ作成 <span class="wip">編集中</span></h1>
   <span id="edited"></span>
+  <button id="links" type="button">リンクを入力</button>
   <button id="theme" type="button">画面の色を切り替え</button>
 </header>
 <main>
   <div id="video"></div>
   <div id="form"><iframe id="app" src="/app.html" title="修正依頼の入力" allow="clipboard-write"></iframe></div>
 </main>
+<div id="start">
+  <form id="startForm" autocomplete="off" novalidate>
+    <h2>はじめに</h2>
+    <label>書き込み先のスプレッドシート
+      <input id="startSheet" type="text" placeholder="スプレッドシートのURL">
+      <small>一度入れると、次回からも入ったままになります</small>
+    </label>
+    <label>プレイバイプレイ(Yahoo!スポーツの試合URLか試合ID)
+      <input id="startGame" type="text" placeholder="例: https://sports.yahoo.co.jp/basket/bleague/one/game/507199/text">
+    </label>
+    <label>YouTubeの映像
+      <input id="startVideo" type="text" placeholder="例: https://www.youtube.com/watch?v=...">
+      <small>「始める」の後に確認が出たら「このタブ」を許可してください</small>
+    </label>
+    <p id="startError"></p>
+    <div id="startButtons">
+      <button id="startGo" type="submit" disabled>始める</button>
+      <button id="startLater" type="button">あとで入力する</button>
+    </div>
+  </form>
+</div>
 <script>
 (function () {
   var appFrame = document.getElementById('app'), videoPane = document.getElementById('video'), reader = null;
@@ -63,6 +99,62 @@
   });
   appFrame.addEventListener('load', syncTheme);
 
+  // ---- the start pop-up: sheet (kept), play-by-play and video (blank every visit) ----
+  var $ = function (id) { return document.getElementById(id); };
+  var start = $('start'), sheetIn = $('startSheet'), gameIn = $('startGame'), videoIn = $('startVideo'), shown = {};
+  function readerDoc() { try { return reader && reader.contentDocument; } catch (e) { return null; } }
+  function ready() {
+    var a = appDoc(), r = readerDoc();
+    return !!(a && a.readyState === 'complete' && a.getElementById('headerSheetUrlInput') && r && r.readyState === 'complete' && r.getElementById('cfUrlBtn'));
+  }
+  function openStart() {
+    if (ready()) {
+      shown = { sheet: appDoc().getElementById('headerSheetUrlInput').value, game: appDoc().getElementById('gameLoadInput').value, video: readerDoc().getElementById('ytUrl').value };
+      sheetIn.value = shown.sheet; gameIn.value = shown.game; videoIn.value = shown.video;
+    }
+    $('startError').textContent = '';
+    start.hidden = false;
+    if (!start.contains(document.activeElement)) (sheetIn.value ? gameIn : sheetIn).focus();
+  }
+  function closeStart() { start.hidden = true; }
+  var waiting = setInterval(function () {
+    if (!ready()) return;
+    clearInterval(waiting);
+    $('startGo').disabled = false;
+    if (start.hidden) return;
+    var typed = [sheetIn, gameIn, videoIn].map(function (f) { return f.value; });
+    openStart(); // fill in the saved sheet, without losing anything typed while the page was loading
+    [sheetIn, gameIn, videoIn].forEach(function (f, i) { if (typed[i]) f.value = typed[i]; });
+  }, 200);
+  $('links').addEventListener('click', openStart);
+  $('startLater').addEventListener('click', closeStart);
+  start.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !e.isComposing) closeStart(); });
+  $('startForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!ready()) return;
+    var sheet = sheetIn.value.trim(), game = gameIn.value.trim(), video = videoIn.value.trim();
+    var wrong = sheet && !/docs\.google\.com\/spreadsheets\/d\/[A-Za-z0-9_-]+/.test(sheet) ? 'スプレッドシートのURLを確認してください。'
+      : game && !/\d{5,7}/.test(game) ? 'プレイバイプレイの欄には、試合ページのURLか試合IDを入れてください。'
+      : video && !/(youtu\.be\/|[?&]v=|\/embed\/|\/live\/|\/shorts\/)[A-Za-z0-9_-]{11}/.test(video) ? 'YouTubeのURLを確認してください。' : '';
+    if (wrong) { $('startError').textContent = wrong; return; }
+    var a = appDoc(), r = readerDoc();
+    closeStart(); // before the tab is shared, so this pop-up is not in the picture
+    if (sheet !== shown.sheet) {
+      var field = a.getElementById('headerSheetUrlInput');
+      field.value = sheet;
+      field.dispatchEvent(new appFrame.contentWindow.Event('input'));
+    }
+    if (video && (video !== shown.video || r.getElementById('stopCapture').disabled)) {
+      if (video !== shown.video) { r.getElementById('ytUrl').value = video; r.getElementById('ytEmbed').click(); }
+      // still inside the click, which is what lets the browser ask for the tab
+      if (r.getElementById('stopCapture').disabled) r.getElementById('captureThisTab').click();
+    }
+    if (game && (game !== shown.game || !a.getElementById('gameLoadResults').children.length)) {
+      a.getElementById('gameLoadInput').value = game;
+      a.getElementById('gameLoadBtn').click();
+    }
+  });
+
   // returns the video column's window, which the app treats exactly like the window it opens elsewhere
   window.flsOpenReader = function (url) {
     if (!reader) {
@@ -79,7 +171,7 @@
 
   // video keys (space, arrows, j l , .) pressed in the form or on the header go to the video, except while typing
   window.flsVideoKey = function (e) {
-    if (!reader || !reader.contentWindow || e.defaultPrevented) return;
+    if (!reader || !reader.contentWindow || e.defaultPrevented || !$('start').hidden) return;
     if (e.target && (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.target.isContentEditable)) return;
     var wrap = reader.contentDocument && reader.contentDocument.getElementById('playerWrap');
     if (!wrap || wrap.style.display !== 'block') return; // no video yet: leave the keys to the page
