@@ -66,7 +66,7 @@
 </style>
 </head>
 <body>
-<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-02(幅の調整)</span></h1>
+<h1>映像読み取りウィンドウ <span id="conn" style="font-size:12px;font-weight:400;margin-left:8px;"></span> <span style="font-size:11px;font-weight:400;color:#888;margin-left:6px;">版 2026-12-02(休憩中)</span></h1>
 
 <div class="folds">
 <details class="fold">
@@ -607,7 +607,7 @@
     }
     var wk = await ensureWorker();
     await wk.setParameters({
-      tessedit_char_whitelist: name === 'period' ? '0123456789stndrhOT ' : (name === 'clock' ? '0123456789:. ' : '0123456789 '),
+      tessedit_char_whitelist: name === 'period' ? '0123456789stndrhHOT ' : (name === 'clock' ? '0123456789:. ' : '0123456789 '),
       tessedit_pageseg_mode: '7'
     });
     var ret = await wk.recognize(pre.canvas);
@@ -615,6 +615,7 @@
   }
 
   function parsePeriod(t) {
+    if (/^\s*h\s*t\s*$/i.test(t)) return { ht: true }; // half time
     var m = /^\s*(\d)\s*(?:[a-z]{0,2})\s*$/i.exec(t);
     if (m) return { q: +m[1] };
     return /OT/i.test(t) ? { q: 'OT' } : null;
@@ -645,7 +646,7 @@
     if (!res) { $(name + 'Parsed').textContent = '-'; return; }
     if (!parsed) { $(name + 'Parsed').textContent = '読めませんでした'; return; }
     $(name + 'Parsed').textContent = name === 'period'
-      ? parsed.q + (parsed.q === 'OT' ? '' : 'Q')
+      ? parsed.ht ? 'HT' : parsed.q + (parsed.q === 'OT' ? '' : 'Q')
       : name === 'clock'
         ? parsed.min + ':' + String(parsed.sec).padStart(2, '0')
         : parsed.home + ' - ' + parsed.away;
@@ -678,7 +679,7 @@
   if (appWindow()) appWindow().postMessage({ type: 'fls-follow-hello' }, '*');
   // tell the app what this window is doing, so it can show "not sharing yet" / "paused" next to the play list
   setInterval(function () {
-    var state = !source ? 'nocapture' : (cropTab && ytState === 2 && !seekJob && Date.now() > ocrWake ? 'paused' : (boardMisses >= 3 ? 'noboard' : 'reading'));
+    var state = !source ? 'nocapture' : (cropTab && ytState === 2 && !seekJob && Date.now() > ocrWake ? 'paused' : (boardMisses >= 3 ? 'noboard' : (inBreak ? 'break' : 'reading')));
     if (appWindow()) appWindow().postMessage({ type: 'fls-follow-state', state: state }, '*');
   }, 2000);
   updateConn();
@@ -931,6 +932,22 @@
     }
     return out;
   }
+  // Half time and other breaks: the board counts down the break ("HT 18:39"), which is not a game time. Recognised by "HT" or by
+  // a countdown longer than a quarter, and held (the countdown also passes below 10:00) until a quarter is read twice in a row.
+  var inBreak = false, backCount = 0;
+  function breakNow(r) {
+    var p = r.period, long = r.clock && r.clock.min * 60 + r.clock.sec > 600;
+    if (long || (p && p.ht)) {
+      if (!inBreak) { inBreak = true; hist.period = []; sentPeriod = null; lastClock = null; pendingClock = null; }
+      backCount = 0;
+      return true;
+    }
+    if (!inBreak) return false;
+    backCount = p && r.clock ? backCount + 1 : 0;
+    if (backCount >= 2) inBreak = false;
+    return inBreak;
+  }
+
   function liveText(name, v) {
     if (!v) return '-';
     return name === 'period' ? (v.q === 'OT' ? 'OT' : v.q + 'Q') : name === 'clock' ? v.min + ':' + String(v.sec).padStart(2, '0') : v.home + ' - ' + v.away;
@@ -985,8 +1002,9 @@
         else if (g.h >= 0.3 * H0) return null; // (anything flatter is a speck or an underline)
         continue;
       }
-      if (Math.abs(g.h - H0) > 0.15 * H0 || Math.abs(g.y0 - T) > 0.15 * H0 || g.w > 0.95 * g.h) return null;
-      if (g.w < 0.36 * g.h) { // only a "1" is this narrow
+      var narrow = g.w < 0.36 * g.h; // (the pointed ends of a "1" fade at small sizes, so it may come out shorter than the rest)
+      if (Math.abs(g.h - H0) > (narrow ? 0.24 : 0.15) * H0 || Math.abs(g.y0 - T) > 0.15 * H0 || g.w > 0.95 * g.h) return null;
+      if (narrow) { // only a "1" is this narrow
         if (cover(g, [0, 1, .12, .4, false]) < 0.7 || cover(g, [0, 1, .6, .88, false]) < 0.7) return null;
         out.push({ c: '1', right: g.x1 });
         continue;
@@ -1105,7 +1123,12 @@
       // misread, filled from recent readings); with none or one it is a replay/commercial/close-up and whatever was "read" is noise
       var nRead = NAMES.filter(function (n) { return readings[n]; }).length, boardSeen = nRead >= 2;
       seekStep(readings, tickStart, tickYt);
-      if (boardSeen) {
+      if (boardSeen && breakNow(readings)) {
+        boardMisses = 0;
+        $(LIVE_IDS.period).textContent = readings.period && readings.period.ht ? 'HT' : '休憩';
+        ['clock', 'score'].forEach(function (n) { $(LIVE_IDS[n]).textContent = liveText(n, readings[n]); });
+        line += '  (休憩中: 本体には送りません)';
+      } else if (boardSeen) {
         boardMisses = 0;
         var stable = stabilize(readings);
         if (stable.period && stable.clock) {
@@ -1133,7 +1156,7 @@
   }
 
   $('runOnce').addEventListener('click', function () { tick(true); });
-  function dropSigs() { sigs = {}; }
+  function dropSigs() { sigs = {}; inBreak = false; }
   function applyAuto() {
     clearInterval(autoTimer);
     if ($('auto').checked) autoTimer = setInterval(tick, +$('interval').value);
