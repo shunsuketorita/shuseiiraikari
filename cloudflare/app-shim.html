@@ -1,0 +1,30 @@
+<style>
+  /* writing to the sheet is not available in the Cloudflare trial yet */
+  #sheetWriteBtn, #headerSheetUrlWrap { display: none !important; }
+</style>
+<script>
+// Stands in for Apps Script's google.script.run so the app code runs unchanged: game loading goes to the Worker.
+(function () {
+  function runner(ok, fail) {
+    var failed = function (err) { if (fail) fail(err); };
+    return {
+      withSuccessHandler: function (f) { return runner(f, fail); },
+      withFailureHandler: function (f) { return runner(ok, f); },
+      fetchGameText: function (input) {
+        fetch('/api/game?input=' + encodeURIComponent(input)).then(function (r) {
+          return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; });
+        }).then(function (j) { if (ok) ok(j); }, failed);
+      },
+      logGenerate: function () {}, // the page's own analytics tag counts this here
+      appendRowsToSheet: function () { failed(new Error('Cloudflare試験版では、まだシートに書き込めません。')); }
+    };
+  }
+  window.google = { script: { run: runner() } };
+  // "open the reader window" shows the reader beside the app on the same page
+  var nativeOpen = window.open;
+  window.open = function (url, name) {
+    if (name === 'fls-follow-reader' && window.parent !== window && window.parent.flsOpenReader) return window.parent.flsOpenReader(url);
+    return nativeOpen.apply(window, arguments);
+  };
+})();
+</script>

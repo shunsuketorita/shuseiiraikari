@@ -1,0 +1,7 @@
+{
+  "name": "shuseiiraikari",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-10-01",
+  "build": { "command": "node build.mjs" },
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*"] }
+}

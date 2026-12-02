@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>修正依頼テンプレ作成</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { display: flex; background: #f4f5f7; }
+  iframe { border: 0; height: 100%; display: block; }
+  #app { flex: 1 1 0; min-width: 0; width: 100%; }
+  #side { flex: 0 0 64%; min-width: 0; position: relative; border-right: 1px solid #c5cad3; display: none; }
+  #side iframe { width: 100%; }
+  #sideClose { position: absolute; top: 6px; right: 8px; z-index: 2; font: 12px -apple-system, sans-serif; padding: 3px 10px; border: 1px solid #b8bec9; border-radius: 8px; background: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+<div id="side"><button id="sideClose" type="button">読み取りを閉じる</button></div>
+<iframe id="app" src="/app.html" allow="clipboard-write"></iframe>
+<script>
+  var side = document.getElementById('side'), reader = null;
+  // returns the reader's window, which the app treats exactly like the pop-up it used to open
+  window.flsOpenReader = function (url) {
+    if (!reader) {
+      reader = document.createElement('iframe');
+      reader.id = 'reader';
+      reader.allow = 'display-capture; autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write';
+      reader.src = url;
+      side.appendChild(reader);
+      side.style.display = 'block';
+    }
+    return reader.contentWindow;
+  };
+  document.getElementById('sideClose').addEventListener('click', function () {
+    if (reader) { reader.remove(); reader = null; }
+    side.style.display = 'none';
+  });
+</script>
+</body>
+</html>
